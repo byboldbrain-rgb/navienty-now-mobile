@@ -33,6 +33,7 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 
+import RestaurantCards from '../../components/category/restaurant-cards';
 import CategorySearchEntry from '../../components/search/category-search-entry';
 import DatabaseFirstImage from '../../components/ui/database-first-image';
 import { RestaurantsScreenSkeleton } from '../../components/ui/loading-skeleton';
@@ -1044,6 +1045,7 @@ export default function RestaurantsScreen() {
           )}
           ListHeaderComponent={
             <View style={styles.container}>
+              <RestaurantCards areaId={savedServiceAreaId} />
               <ScrollView
                 horizontal
                 contentContainerStyle={

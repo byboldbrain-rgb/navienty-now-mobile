@@ -679,6 +679,7 @@ export default function StoreScreen({
   const params =
     useLocalSearchParams<{
       id?: string | string[];
+      mealId?: string;
     }>();
 
   const rawId = Array.isArray(
@@ -838,8 +839,19 @@ export default function StoreScreen({
     (state) => state.setActiveCart,
   );
 
-  const catalogSections =
-    catalog?.sections ?? null;
+  // Keep category tabs and SectionList indices in sync when opening a discovery result.
+  const catalogSections = useMemo(() => {
+    const sections = catalog?.sections;
+    if (!sections || !params.mealId || searchOnly) return sections ?? null;
+    const target = sections.find(section =>
+      section.products.some(product => product.id === params.mealId),
+    );
+    if (!target) return sections;
+    const products = [...target.products];
+    const index = products.findIndex(product => product.id === params.mealId);
+    products.unshift(...products.splice(index, 1));
+    return [{ ...target, products }, ...sections.filter(section => section !== target)];
+  }, [catalog?.sections, params.mealId, searchOnly]);
 
   const currentStoreForActions =
     catalog?.store ?? null;
