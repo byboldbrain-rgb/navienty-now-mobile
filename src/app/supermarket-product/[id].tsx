@@ -248,6 +248,7 @@ function RecommendationCard({
 }
 
 type RecommendationSectionProps = {
+  isBookstore: boolean;
   title: string;
   products: CatalogProduct[];
   cardWidth: number;
@@ -261,6 +262,7 @@ type RecommendationSectionProps = {
 };
 
 function RecommendationSection({
+  isBookstore,
   title,
   products,
   cardWidth,
@@ -276,7 +278,7 @@ function RecommendationSection({
 
   return (
     <View style={styles.recommendationSection}>
-      <Text style={styles.recommendationSectionTitle}>{title}</Text>
+      <Text style={[styles.recommendationSectionTitle, isBookstore && bookstoreText.recommendationSectionTitle]}>{title}</Text>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -322,6 +324,8 @@ export default function SupermarketProductDetailScreen() {
   const decreaseStoreItem = useCartStore(state => state.decreaseStoreItem);
   const setActiveCart = useCartStore(state => state.setActiveCart);
   const [catalog, setCatalog] = useState<StoreCatalog | null>(null);
+  const categorySlug = catalog?.store.categorySlug?.trim().toLowerCase();
+  const isBookstore = categorySlug === 'bookstore' || categorySlug === 'bookstores';
   const [productBrand, setProductBrand] = useState<SupermarketProductBrand | null>(null);
   const [product, setProduct] = useState<CatalogProduct | null>(null);
   const [currency, setCurrency] = useState('EGP');
@@ -691,22 +695,22 @@ export default function SupermarketProductDetailScreen() {
                     hitSlop={8}
                     style={styles.brandLink}
                   >
-                    <Text style={styles.brandLinkText} numberOfLines={1}>{productBrand.name}</Text>
+                    <Text style={[styles.brandLinkText, isBookstore && bookstoreText.brandLinkText]} numberOfLines={1}>{productBrand.name}</Text>
                     <Ionicons name="chevron-back" size={15} color={GREEN} />
                   </Pressable>
                 ) : null}
-                <Text style={styles.productTitle}>{product.name}</Text>
+                <Text style={[styles.productTitle, isBookstore && bookstoreText.productTitle]}>{product.name}</Text>
                 {product.unitLabelAr ? (
-                  <Text style={styles.unitLine}>{product.unitLabelAr}</Text>
+                  <Text style={[styles.unitLine, isBookstore && bookstoreText.unitLine]}>{product.unitLabelAr}</Text>
                 ) : null}
                 {description ? (
                   <View style={styles.descriptionBox}>
-                    <Text style={styles.description} numberOfLines={descriptionExpanded ? undefined : 3}>
+                    <Text style={[styles.description, isBookstore && bookstoreText.description]} numberOfLines={descriptionExpanded ? undefined : 3}>
                       {description}
                     </Text>
                     {descriptionIsLong && (
                       <Pressable hitSlop={8} onPress={() => setDescriptionExpanded(value => !value)}>
-                        <Text style={styles.more}>{descriptionExpanded ? 'عرض أقل' : 'المزيد'}</Text>
+                        <Text style={[styles.more, isBookstore && bookstoreText.more]}>{descriptionExpanded ? 'عرض أقل' : 'المزيد'}</Text>
                       </Pressable>
                     )}
                   </View>
@@ -714,7 +718,7 @@ export default function SupermarketProductDetailScreen() {
 
                 {product.variants.length > 1 ? (
                   <View style={styles.variantSection}>
-                    <Text style={styles.sectionTitle}>اختار الحجم أو النوع</Text>
+                    <Text style={[styles.sectionTitle, isBookstore && bookstoreText.sectionTitle]}>اختار الحجم أو النوع</Text>
                     <View style={styles.variants}>
                       {product.variants.map(variant => {
                         const selected = variant.id === selectedVariantId;
@@ -729,7 +733,7 @@ export default function SupermarketProductDetailScreen() {
                             }}
                             style={[styles.variantCard, selected && styles.variantCardSelected]}
                           >
-                            <Text style={[styles.variantName, selected && styles.variantNameSelected]} numberOfLines={2}>
+                            <Text style={[styles.variantName, isBookstore && bookstoreText.variantName, selected && styles.variantNameSelected]} numberOfLines={2}>
                               {variant.name}
                             </Text>
                             <Text style={styles.variantPrice} numberOfLines={1}>
@@ -747,6 +751,7 @@ export default function SupermarketProductDetailScreen() {
 
               <View style={styles.recommendationCollection}>
                 <RecommendationSection
+                  isBookstore={isBookstore}
                   title={frequentlyBought.length ? 'عادةً ما يتم شراؤها مع' : 'قد يعجبك أيضًا'}
                   products={frequentlyBought.length ? frequentlyBought : relatedProducts}
                   cardWidth={recommendationCardWidth}
@@ -759,6 +764,7 @@ export default function SupermarketProductDetailScreen() {
                   onDecrease={decreaseRecommended}
                 />
                 <RecommendationSection
+                  isBookstore={isBookstore}
                   title="تسوّق أكثر بسعر أقل"
                   products={discountedProducts}
                   cardWidth={recommendationCardWidth}
@@ -794,7 +800,7 @@ export default function SupermarketProductDetailScreen() {
                 >
                   <Text style={[styles.footerQuantitySymbol, selectedQuantity <= 1 && styles.footerQuantitySymbolDisabled]}>−</Text>
                 </Pressable>
-                <Text style={styles.footerSelectedQuantity} accessibilityLabel={`الكمية ${selectedQuantity}`}>{selectedQuantity}</Text>
+                <Text style={[styles.footerSelectedQuantity, isBookstore && bookstoreText.footerSelectedQuantity]} accessibilityLabel={`الكمية ${selectedQuantity}`}>{selectedQuantity}</Text>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="زيادة الكمية المختارة"
@@ -821,11 +827,11 @@ export default function SupermarketProductDetailScreen() {
                   pressed && !disabled && styles.footerPurchasePressed,
                 ]}
               >
-                <Text style={styles.footerPurchaseLabel} numberOfLines={1} adjustsFontSizeToFit>
+                <Text style={[styles.footerPurchaseLabel, isBookstore && bookstoreText.footerPurchaseLabel]} numberOfLines={1} adjustsFontSizeToFit>
                   {disabled ? 'مغلق' : 'أضف للسلة'}
                 </Text>
                 <View style={styles.footerPurchasePrices}>
-                  <Text style={styles.footerPriceNow} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72}>
+                  <Text style={[styles.footerPriceNow, isBookstore && bookstoreText.footerPriceNow]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72}>
                     {formatPrice(selectedTotal, currency)}
                   </Text>
                   {selectedOldTotal !== null ? (
@@ -844,6 +850,20 @@ export default function SupermarketProductDetailScreen() {
     </SafeAreaView>
   );
 }
+
+const bookstoreText = StyleSheet.create({
+  brandLinkText: { fontSize: 12 },
+  productTitle: { fontSize: 16, lineHeight: 23 },
+  unitLine: { fontSize: 12 },
+  description: { fontSize: 13, lineHeight: 20 },
+  more: { fontSize: 13 },
+  sectionTitle: { fontSize: 15, lineHeight: 22 },
+  variantName: { fontSize: 13 },
+  recommendationSectionTitle: { fontSize: 17, lineHeight: 25 },
+  footerSelectedQuantity: { fontSize: 16 },
+  footerPurchaseLabel: { fontSize: 14 },
+  footerPriceNow: { fontSize: 14 },
+});
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#FFFFFF' },
