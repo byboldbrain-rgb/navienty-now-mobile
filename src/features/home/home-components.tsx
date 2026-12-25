@@ -135,7 +135,12 @@ function CategoryArtwork({
           source={{
             uri: remoteImageUrl,
           }}
-          style={styles.categoryImage}
+          style={[
+            styles.categoryImage,
+            category.slug === 'supermarket' && {
+              transform: [{ scale: 1.1 }],
+            },
+          ]}
           transition={0}
           onError={() => {
             setRemoteImageFailed(true);
