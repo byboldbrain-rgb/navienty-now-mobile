@@ -344,6 +344,7 @@ const RestaurantCategoryPills = memo(function RestaurantCategoryPills({
 });
 
 type ProductRowProps = {
+  storeId: string;
   product: CatalogProduct;
   index: number;
   sectionProductCount: number;
@@ -366,6 +367,7 @@ type ProductRowProps = {
 
 const ProductRow = memo(
   function ProductRow({
+    storeId,
     product,
     index,
     sectionProductCount,
@@ -377,6 +379,7 @@ const ProductRow = memo(
     onIncreaseExistingProduct,
     onDecreaseProduct,
   }: ProductRowProps) {
+    const router = useRouter();
     const productImage =
       getProductImage(product);
 
@@ -403,19 +406,16 @@ const ProductRow = memo(
 
     return (
       <Pressable
-        disabled={storeIsClosed}
-        onPress={() => {
-          if (hasVariants) {
-            onOpenProductDetails(product);
-          }
-        }}
+        accessibilityRole="button"
+        accessibilityLabel={`عرض تفاصيل ${product.name}`}
+        onPress={() => router.push({
+          pathname: '/supermarket-product/[id]',
+          params: { id: product.id, storeId },
+        })}
         style={({ pressed }) => [
           styles.productRow,
 
-          pressed &&
-            hasVariants &&
-            !storeIsClosed &&
-            styles.productRowPressed,
+          pressed && styles.productRowPressed,
 
           index ===
             sectionProductCount - 1 &&
@@ -1965,6 +1965,7 @@ export default function StoreScreen({
             style={styles.container}
           >
             <ProductRow
+              storeId={currentStore.id}
               product={product}
               index={index}
               sectionProductCount={

@@ -2826,6 +2826,17 @@ function StoreCartScreen() {
     router.replace('/');
   }
 
+  function openCartProduct(item: CartItem) {
+    const owner = Object.values(physicalCarts).find(group =>
+      group.items.some(line => line.lineId === item.lineId && line.id === item.id),
+    );
+    if (!owner || isPrintJobCartItem(item) || isRequestAnythingCart || isLaundryCart) return;
+    router.push({
+      pathname: '/supermarket-product/[id]',
+      params: { id: item.id, storeId: owner.storeId, variantId: item.variantId ?? undefined },
+    });
+  }
+
   function editCartItem(
     item: CartItem,
   ) {
@@ -2930,7 +2941,10 @@ function StoreCartScreen() {
       product.variants &&
       product.variants.length > 0
     ) {
-      continueShopping();
+      router.push({
+        pathname: '/supermarket-product/[id]',
+        params: { id: product.id, storeId },
+      });
 
       return;
     }
@@ -3184,8 +3198,11 @@ function StoreCartScreen() {
                 items.length - 1;
 
               return (
-                <View
+                <Pressable
                   key={item.lineId}
+                  accessible={false}
+                  disabled={isPrintJobCartItem(item) || isRequestAnythingCart || isLaundryCart}
+                  onPress={() => openCartProduct(item)}
                   style={[
                     styles.itemRow,
 
@@ -3505,7 +3522,7 @@ function StoreCartScreen() {
                     </View>
                     )}
                   </View>
-                </View>
+                </Pressable>
               );
             },
           )}
@@ -3775,8 +3792,15 @@ function StoreCartScreen() {
                     product.variants.length > 0;
 
                   return (
-                    <View
+                    <Pressable
                       key={product.id}
+                      accessibilityRole="button"
+                      onPress={() => {
+                        if (storeId) router.push({
+                          pathname: '/supermarket-product/[id]',
+                          params: { id: product.id, storeId },
+                        });
+                      }}
                       style={
                         styles.recommendationCard
                       }
@@ -3834,11 +3858,10 @@ function StoreCartScreen() {
                             pressed &&
                               styles.recommendationAddButtonPressed,
                           ]}
-                          onPress={() =>
-                            addRecommendation(
-                              product,
-                            )
-                          }
+                          onPress={event => {
+                            event.stopPropagation();
+                            addRecommendation(product);
+                          }}
                         >
                           <Ionicons
                             name={
@@ -3879,7 +3902,7 @@ function StoreCartScreen() {
                               displayPrice,
                             )}
                       </Text>
-                    </View>
+                    </Pressable>
                   );
                 },
               )}

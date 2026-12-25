@@ -2518,18 +2518,10 @@ export default function SearchScreen({
         return;
 
       case 'product':
-        if (
-          getSearchScopeForCategorySlug(result.storeCategorySlug) === 'supermarket' ||
-          getSearchScopeForCategorySlug(result.storeCategorySlug) === 'bookstore' ||
-          getSearchScopeForCategorySlug(result.storeCategorySlug) === 'personal-care'
-        ) {
-          router.push({
-            pathname: '/supermarket-product/[id]',
-            params: { id: result.productId, storeId: result.storeId },
-          });
-          return;
-        }
-        openCatalogSection(result);
+        router.push({
+          pathname: '/supermarket-product/[id]',
+          params: { id: result.productId, storeId: result.storeId },
+        });
         return;
     }
   }

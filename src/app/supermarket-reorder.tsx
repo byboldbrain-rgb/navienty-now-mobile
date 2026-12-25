@@ -100,6 +100,7 @@ type ReorderTileProps = {
   currency: string;
   quantity: number;
   closed: boolean;
+  onOpen: () => void;
   onAdd: () => void;
   onIncrease: () => void;
   onDecrease: () => void;
@@ -111,6 +112,7 @@ function ReorderTile({
   currency,
   quantity,
   closed,
+  onOpen,
   onAdd,
   onIncrease,
   onDecrease,
@@ -119,7 +121,11 @@ function ReorderTile({
   const [imageIndex, setImageIndex] = useState(0);
   const discount = getDiscount(product);
   return (
-    <View style={[styles.productCard, { width }]}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`عرض تفاصيل ${product.name}`}
+      onPress={onOpen}
+      style={[styles.productCard, { width }]}>
       <View style={[styles.imageFrame, { height: width }]}>
         {images.length > 0 ? (
           <ScrollView
@@ -135,14 +141,15 @@ function ReorderTile({
             }}
           >
             {images.map((uri, index) => (
-              <ExpoImage
-                key={`${product.id}-${index}`}
-                source={{ uri }}
-                style={{ width, height: width }}
-                contentFit="contain"
-                cachePolicy="memory-disk"
-                transition={120}
-              />
+              <Pressable key={`${product.id}-${index}`} onPress={event => { event.stopPropagation(); onOpen(); }}>
+                <ExpoImage
+                  source={{ uri }}
+                  style={{ width, height: width }}
+                  contentFit="contain"
+                  cachePolicy="memory-disk"
+                  transition={120}
+                />
+              </Pressable>
             ))}
           </ScrollView>
         ) : (
@@ -173,7 +180,7 @@ function ReorderTile({
             accessibilityRole="button"
             accessibilityLabel={`إضافة ${product.name} للسلة`}
             disabled={closed}
-            onPress={onAdd}
+            onPress={event => { event.stopPropagation(); onAdd(); }}
             style={({ pressed }) => [
               styles.addButton,
               closed && styles.buttonDisabled,
@@ -187,7 +194,7 @@ function ReorderTile({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`تقليل ${product.name}`}
-              onPress={onDecrease}
+              onPress={event => { event.stopPropagation(); onDecrease(); }}
               style={styles.quantityButton}
             >
               <Text style={styles.quantityAction}>−</Text>
@@ -197,7 +204,7 @@ function ReorderTile({
               accessibilityRole="button"
               accessibilityLabel={`زيادة ${product.name}`}
               disabled={closed}
-              onPress={onIncrease}
+              onPress={event => { event.stopPropagation(); onIncrease(); }}
               style={styles.quantityButton}
             >
               <Text style={styles.quantityAction}>+</Text>
@@ -222,7 +229,7 @@ function ReorderTile({
           </Text>
         ) : null}
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -423,6 +430,10 @@ export default function SupermarketReorderScreen() {
           keyboardShouldPersistTaps="handled"
           renderItem={({ item }) => (
             <ReorderTile
+              onOpen={() => router.push({
+                pathname: '/supermarket-product/[id]',
+                params: { id: item.id, storeId },
+              })}
               product={item}
               width={tileWidth}
               currency={currency}

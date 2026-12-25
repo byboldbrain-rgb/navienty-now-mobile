@@ -494,6 +494,7 @@ type ProductCardProps = {
 
   mode: ProductCardMode;
 
+  onOpen: () => void;
   onAdd: () => void;
 
   onIncrease: () => void;
@@ -508,6 +509,7 @@ function ProductCard({
   quantity,
   isStoreClosed,
   mode,
+  onOpen,
   onAdd,
   onIncrease,
   onDecrease,
@@ -527,7 +529,10 @@ function ProductCard({
       product.price;
 
   return (
-    <View
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`عرض تفاصيل ${product.name}`}
+      onPress={onOpen}
       style={[
         styles.productCard,
         isOffersMode &&
@@ -599,7 +604,7 @@ function ProductCard({
           <Pressable
             disabled={isStoreClosed}
             hitSlop={4}
-            onPress={onAdd}
+            onPress={event => { event.stopPropagation(); onAdd(); }}
             style={({ pressed }) => [
               styles.addButton,
 
@@ -639,7 +644,7 @@ function ProductCard({
               style={
                 styles.quantityAction
               }
-              onPress={onDecrease}
+              onPress={event => { event.stopPropagation(); onDecrease(); }}
             >
               <Text
                 style={
@@ -664,7 +669,7 @@ function ProductCard({
               style={
                 styles.quantityAction
               }
-              onPress={onIncrease}
+              onPress={event => { event.stopPropagation(); onIncrease(); }}
             >
               <Text
                 style={
@@ -775,7 +780,7 @@ function ProductCard({
           )}
         </View>
       )}
-    </View>
+    </Pressable>
   );
 }
 
@@ -2138,6 +2143,10 @@ export default function SupermarketCategoryScreen() {
             item: product,
           }) => (
             <ProductCard
+              onOpen={() => router.push({
+                pathname: '/supermarket-product/[id]',
+                params: { id: product.id, storeId: currentStore.id },
+              })}
               product={product}
               cardWidth={
                 productCardWidth
