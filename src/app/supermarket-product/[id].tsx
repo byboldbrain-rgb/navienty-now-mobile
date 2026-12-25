@@ -28,7 +28,7 @@ import {
     getSupermarketProductBrand,
     type SupermarketProductBrand,
 } from '../../services/supermarket-brand-service';
-import { useCartStore } from '../../store/cart-store';
+import { isRestaurantCartCategory, useCartStore } from '../../store/cart-store';
 import { useCustomerStore } from '../../store/customer-store';
 import { NAVIENTY_NOW_COLORS } from '../../theme/navienty-now-theme';
 
@@ -356,6 +356,19 @@ export default function ProductDetailScreen() {
           .find(item => item.id === productId);
         if (!selected) throw new Error('Product not found in current catalog');
         if (!active) return;
+        if (selected.variants.length && isRestaurantCartCategory(loadedCatalog.store.categorySlug)) {
+          router.replace({
+            pathname: '/store/[id]',
+            params: {
+              id: loadedCatalog.store.id,
+              mealId: selected.id,
+              openOptions: '1',
+              variantId: requestedVariant || undefined,
+            },
+          });
+          active = false;
+          return;
+        }
         setCatalog(loadedCatalog);
         setProduct(selected);
         setSelectedVariantId(
@@ -379,7 +392,7 @@ export default function ProductDetailScreen() {
     }
     void load();
     return () => { active = false; };
-  }, [productId, storeId, savedAreaId, retryKey, requestedVariant]);
+  }, [productId, storeId, savedAreaId, retryKey, requestedVariant, router]);
 
   // A small aggregate RPC reads only product IDs co-purchased in at least two
   // accepted orders; it never returns customer or order information.

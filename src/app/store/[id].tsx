@@ -344,7 +344,6 @@ const RestaurantCategoryPills = memo(function RestaurantCategoryPills({
 });
 
 type ProductRowProps = {
-  isRestaurant: boolean;
   storeId: string;
   product: CatalogProduct;
   index: number;
@@ -368,7 +367,6 @@ type ProductRowProps = {
 
 const ProductRow = memo(
   function ProductRow({
-    isRestaurant,
     storeId,
     product,
     index,
@@ -410,9 +408,9 @@ const ProductRow = memo(
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`عرض تفاصيل ${product.name}`}
-        disabled={isRestaurant && hasVariants && storeIsClosed}
+        disabled={hasVariants && storeIsClosed}
         onPress={() => {
-          if (isRestaurant && hasVariants) {
+          if (hasVariants) {
             onOpenProductDetails(product);
             return;
           }
@@ -689,6 +687,8 @@ export default function StoreScreen({
     useLocalSearchParams<{
       id?: string | string[];
       mealId?: string;
+      openOptions?: string;
+      variantId?: string;
     }>();
 
   const rawId = Array.isArray(
@@ -1005,6 +1005,24 @@ export default function StoreScreen({
     },
     [currentStoreForActions],
   );
+
+  // Use the same menu selector for products opened from search, cart or related items.
+  const openedOptions = useRef<string | null>(null);
+  useEffect(() => {
+    if (!catalog || catalog.store.id !== rawId || isLoading ||
+        params.openOptions !== '1' || !params.mealId || searchOnly) return;
+    const key = [rawId, params.mealId, params.variantId].join(':');
+    if (openedOptions.current === key) return;
+    const item = catalog.sections.flatMap(section => section.products)
+      .find(product => product.id === params.mealId);
+    if (!item?.variants.length || catalog.store.isManuallyClosed) return;
+    openedOptions.current = key;
+    openProductDetails(item);
+    if (params.variantId && item.variants.some(v => v.id === params.variantId)) {
+      setSelectedVariantId(params.variantId);
+    }
+  }, [catalog, rawId, isLoading, params.openOptions, params.mealId,
+    params.variantId, searchOnly, openProductDetails]);
 
   const addProductToCart = useCallback(
     (product: CatalogProduct) => {
@@ -1974,7 +1992,6 @@ export default function StoreScreen({
             style={styles.container}
           >
             <ProductRow
-              isRestaurant={isRestaurantCartCategory(currentStore.categorySlug)}
               storeId={currentStore.id}
               product={product}
               index={index}
