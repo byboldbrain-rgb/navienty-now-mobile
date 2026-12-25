@@ -12,6 +12,7 @@ import {
 } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Image,
   Pressable,
   ScrollView,
@@ -25,7 +26,7 @@ import { OrderDetailsScreenSkeleton } from '../../components/ui/loading-skeleton
 import { getOrderArtworkCategory } from '../../features/home/recent-order-routing';
 import { useServiceCategoryImages } from '../../hooks/use-service-category-images';
 import { getStoreCatalog } from '../../services/catalog-service';
-import { getOrderByToken } from '../../services/order-service';
+import { cancelMyUnconfirmedOrder, getOrderByToken } from '../../services/order-service';
 import { getServiceCategoryImageUrl } from '../../services/service-category-image-service';
 import {
   type Order,
@@ -296,6 +297,8 @@ export default function OrderDetailsScreen() {
       },
     );
 
+  const [cancelling, setCancelling] = useState(false);
+
   const refreshOrder =
     useCallback(async () => {
       if (!orderId) {
@@ -460,6 +463,45 @@ export default function OrderDetailsScreen() {
       refreshOrder,
     ]),
   );
+
+  async function cancelOrder(current: Order) {
+    setCancelling(true);
+    try {
+      const cancelled = await cancelMyUnconfirmedOrder(current.accessToken);
+      if (cancelled) {
+        const state = useOrdersStore.getState();
+        const latest = state.orders.find((entry) => entry.id === current.id)
+          ?? state.pendingOrder;
+        if (latest?.accessToken === current.accessToken) {
+          state.upsertOrder({
+            ...latest,
+            status: 'cancelled',
+            cancelledAt: new Date().toISOString(),
+            cancellationReason: 'customer_cancelled_before_confirmation',
+          });
+        }
+        Alert.alert('تم إلغاء الطلب');
+      } else {
+        Alert.alert('الإلغاء غير متاح', 'لا يمكن إلغاء الطلب بعد تأكيده أو تغيّر حالته.');
+      }
+    } catch {
+      Alert.alert('تعذّر التحقق من الإلغاء', 'راجع حالة الطلب قبل المحاولة مرة أخرى.');
+    } finally {
+      await refreshOrder();
+      setCancelling(false);
+    }
+  }
+
+  function askToCancel(current: Order) {
+    Alert.alert(
+      'إلغاء الطلب',
+      'هل ترغب في إلغاء الطلب بالكامل؟ لو الطلب من أكتر من متجر، الإلغاء هيشمل كل المتاجر.',
+      [
+        { text: 'الاحتفاظ بالطلب', style: 'cancel' },
+        { text: 'إلغاء الطلب', style: 'destructive', onPress: () => void cancelOrder(current) },
+      ],
+    );
+  }
 
   function goBack() {
     if (router.canGoBack()) {
@@ -820,6 +862,26 @@ export default function OrderDetailsScreen() {
             style={styles.divider}
           />
 
+          {(order.status === 'waiting-confirmation' ||
+            order.status === 'awaiting-whatsapp-send') &&
+            !order.confirmedAt && !order.preparingAt &&
+            !order.outForDeliveryAt && !order.deliveredAt && !order.cancelledAt && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="إلغاء الطلب"
+                disabled={cancelling || isRefreshing}
+                onPress={() => askToCancel(order)}
+                style={({ pressed }) => [
+                  styles.cancelButton,
+                  (pressed || cancelling || isRefreshing) && styles.buttonPressed,
+                ]}
+              >
+                <Text style={styles.cancelLabel}>
+                  {cancelling ? 'جارٍ الإلغاء…' : 'إلغاء الطلب'}
+                </Text>
+              </Pressable>
+            )}
+
           {/* Delivery Address */}
           <View
             style={
@@ -1108,6 +1170,17 @@ export default function OrderDetailsScreen() {
 
 const styles =
   StyleSheet.create({
+    cancelButton: {
+      marginHorizontal: 20,
+      marginVertical: 12,
+      minHeight: 46,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderColor: '#B42318',
+      borderWidth: 1,
+      borderRadius: 12,
+    },
+    cancelLabel: { color: '#B42318', fontWeight: '700', fontSize: 16 },
     screen: {
       backgroundColor: '#ffffff',
       flex: 1,
