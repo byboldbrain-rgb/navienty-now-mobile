@@ -17,6 +17,7 @@ import {
   Animated,
   AppState,
   FlatList,
+  TextInput,
   type ImageSourcePropType,
   Modal,
   PanResponder,
@@ -34,7 +35,6 @@ import {
 } from 'react-native-safe-area-context';
 
 import RestaurantCards from '../../components/category/restaurant-cards';
-import CategorySearchEntry from '../../components/search/category-search-entry';
 import DatabaseFirstImage from '../../components/ui/database-first-image';
 import { RestaurantsScreenSkeleton } from '../../components/ui/loading-skeleton';
 import { publicSupabase } from '../../lib/supabase';
@@ -513,6 +513,15 @@ function StoreArtwork({
   );
 }
 
+function restaurantSearchKey(value: string) {
+  return value.toLowerCase()
+    .replace(/[\u0640\u064B-\u065F\u0670]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/[\s_-]+/g, '');
+}
+
 function BackArrowIcon() {
   return (
     <Ionicons
@@ -800,14 +809,14 @@ export default function RestaurantsScreen() {
       storeCuisineLinks,
     ]);
 
-  const searchSuggestions =
-    useMemo(
-      () =>
-        stores.map(
-          (store) => store.name,
-        ),
-      [stores],
-    );
+  const listRef = useRef<FlatList<StoreSummary>>(null);
+  const [query, setQuery] = useState('');
+  const searchKey = restaurantSearchKey(query);
+
+  function changeSearch(value: string) {
+    setQuery(value);
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }
 
   const visibleStores =
     useMemo(() => {
@@ -816,6 +825,12 @@ export default function RestaurantsScreen() {
 
       const filtered =
         stores.filter((store) => {
+          if (searchKey &&
+              !restaurantSearchKey(store.name).includes(searchKey) &&
+              !restaurantSearchKey(store.slug).includes(searchKey)) {
+            return false;
+          }
+
           if (
             selectedCuisineKeySet.size > 0
           ) {
@@ -850,6 +865,7 @@ export default function RestaurantsScreen() {
           Number(first.isManuallyClosed) - Number(second.isManuallyClosed),
       );
     }, [
+      searchKey,
       selectedCuisineKeys,
       storeCuisineKeysByStore,
       stores,
@@ -1011,14 +1027,32 @@ export default function RestaurantsScreen() {
             <BackArrowIcon />
           </Pressable>
 
-          <CategorySearchEntry
-            scope="restaurants"
-            suggestions={searchSuggestions}
-            style={styles.headerSearchEntry}
-          />
+          <View style={styles.headerSearchEntry}>
+            <Ionicons name="search-outline" size={19} color="#8C8C8C" />
+            <TextInput
+              value={query}
+              onChangeText={changeSearch}
+              placeholder="ابحث باسم المطعم"
+              placeholderTextColor="#696969"
+              accessibilityLabel="ابحث باسم المطعم"
+              autoCorrect={false}
+              autoCapitalize="none"
+              returnKeyType="search"
+              style={styles.restaurantSearchInput}
+            />
+            {query.length > 0 && (
+              <Pressable accessibilityRole="button" accessibilityLabel="مسح البحث"
+                hitSlop={10} onPress={() => changeSearch('')}>
+                <Ionicons name="close-circle" color="#797979" size={20} />
+              </Pressable>
+            )}
+          </View>
         </View>
 
         <FlatList
+          ref={listRef}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           contentContainerStyle={
             styles.pageContent
           }
@@ -1044,7 +1078,7 @@ export default function RestaurantsScreen() {
             />
           )}
           ListHeaderComponent={
-            <View style={styles.container}>
+            <View style={[styles.container, !!searchKey && { display: 'none' }]}>
               <RestaurantCards areaId={savedServiceAreaId} />
               <ScrollView
                 horizontal
@@ -1100,9 +1134,10 @@ export default function RestaurantsScreen() {
                       pressed &&
                         styles.pressed,
                     ]}
-                    onPress={
-                      resetAllFilters
-                    }
+                    onPress={() => {
+                      changeSearch('');
+                      resetAllFilters();
+                    }}
                   >
                     <Text
                       style={
@@ -1142,11 +1177,10 @@ export default function RestaurantsScreen() {
                     styles.emptyDescription
                   }
                 >
-                  جرّب اختيار مطبخ مختلف أو
-                  إزالة بعض الفلاتر.
+                  {searchKey ? 'جرّب اسم مطعم تاني أو امسح البحث' : 'جرّب اختيار مطبخ مختلف أو إزالة بعض الفلاتر.'}
                 </Text>
 
-                {hasActiveFilters && (
+                {(hasActiveFilters || !!searchKey) && (
                   <Pressable
                     accessibilityRole="button"
                     style={({
@@ -1156,9 +1190,10 @@ export default function RestaurantsScreen() {
                       pressed &&
                         styles.pressed,
                     ]}
-                    onPress={
-                      resetAllFilters
-                    }
+                    onPress={() => {
+                      changeSearch('');
+                      resetAllFilters();
+                    }}
                   >
                     <Text
                       style={
@@ -2299,13 +2334,26 @@ const styles = StyleSheet.create({
 
   headerSearchEntry: {
     flex: 1,
-    /*
-     * CategorySearchEntry has page-level margins by default.
-     * Remove them here because it now lives inside the header row.
-     */
-    marginBottom: 0,
-    marginHorizontal: 0,
-    marginTop: 0,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 8,
+    height: 42,
+    backgroundColor: '#F6F6F6',
+    borderColor: '#E4E4E4',
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 13,
+  },
+
+  restaurantSearchInput: {
+    flex: 1,
+    height: '100%',
+    paddingVertical: 0,
+    color: '#303030',
+    fontSize: 14,
+    fontWeight: '500',
+    textAlign: 'right',
+    writingDirection: 'rtl',
   },
 
   backButton: {
