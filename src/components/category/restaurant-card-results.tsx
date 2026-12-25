@@ -4,18 +4,22 @@ import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator, FlatList, Modal, Pressable, StyleSheet,
+  ActivityIndicator, Alert, FlatList, Modal, Pressable, StyleSheet,
   Text, useWindowDimensions, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { publicSupabase } from '../../lib/supabase';
+import { useCartStore } from '../../store/global-cart-store';
+import { NAVIENTY_NOW_COLORS } from '../../theme/navienty-now-theme';
 
 type Meal = {
+  variantId: string | null; description: string | null; icon: string | null; ageRestricted: boolean;
   id: string; title: string; image: string | null; variant: string | null;
   price: number; original: number | null;
 };
 type Group = {
+  minimumOrder: number | null; icon: string | null;
   id: string; name: string; logo: string | null; rating: number | null;
   reviews: number | null; fee: number | null; time: string | null;
   meals: Meal[];
@@ -56,6 +60,61 @@ function Picture({ url, logo = false }: { url: string | null; logo?: boolean }) 
   );
 }
 
+function QuickAdd({ group, meal }: { group: Group; meal: Meal }) {
+  const quantity = useCartStore(state =>
+    state.carts[group.id]?.items.find(line =>
+      line.itemKind === 'catalog_product' && line.id === meal.id &&
+      line.variantId === meal.variantId,
+    )?.quantity ?? 0,
+  );
+  const addItem = useCartStore(state => state.addItem);
+  const increase = useCartStore(state => state.increaseStoreItem);
+  const decrease = useCartStore(state => state.decreaseStoreItem);
+  const label = [meal.title, meal.variant, group.name].filter(Boolean).join('، ');
+
+  function add() {
+    if (meal.variantId === undefined || group.fee == null) {
+      Alert.alert('تعذر إضافة الصنف', 'افتح الكارت مرة تانية لتحديث البيانات');
+      return;
+    }
+    const result = addItem({
+      id: group.id, name: group.name, icon: group.icon ?? '🍽️',
+      categorySlug: 'restaurants', deliveryFee: Number(group.fee),
+      minimumOrder: Number(group.minimumOrder ?? 0),
+    }, {
+      id: meal.id, name: meal.title, description: meal.description ?? '',
+      icon: meal.icon ?? '🍽️', price: Number(meal.price),
+      variantId: meal.variantId, variantName: meal.variant, isAgeRestricted: !!meal.ageRestricted,
+    });
+    if (result !== 'added') Alert.alert('تعذر إضافة الصنف للسلة');
+  }
+
+  if (!quantity) {
+    return (
+      <Pressable accessibilityRole="button" accessibilityLabel={`أضف ${label} للسلة`}
+        onPress={add} hitSlop={3}
+        style={({ pressed }) => [s.productAddButton, pressed && s.productAddButtonPressed]}>
+        <Ionicons name="add" size={18} color={NAVIENTY_NOW_COLORS.primary} />
+      </Pressable>
+    );
+  }
+  return (
+    <View style={s.productQuantityContainer}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`زيادة ${label}`}
+        onPress={() => increase(group.id, meal.id, meal.variantId)}
+        style={({ pressed }) => [s.productQuantityButton, pressed && s.productAddButtonPressed]}>
+        <Ionicons name="add" size={15} color="#fff" />
+      </Pressable>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={s.productQuantityText}>{quantity}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={`تقليل ${label}`}
+        onPress={() => decrease(group.id, meal.id, meal.variantId)}
+        style={({ pressed }) => [s.productQuantityButton, pressed && s.productAddButtonPressed]}>
+        <Ionicons name="remove" size={15} color="#fff" />
+      </Pressable>
+    </View>
+  );
+}
+
 function Restaurant({ group, open, size }: {
   group: Group; open: (id?: string) => void; size: number;
 }) {
@@ -75,10 +134,8 @@ function Restaurant({ group, open, size }: {
               {!!group.reviews && <Text style={s.muted}>({group.reviews})</Text>}
             </View>
           ) : <Text style={s.muted}>جديد</Text>}
-          {!!(group.time || group.fee != null) && (
-            <Text style={s.detail}>{[group.time, group.fee == null ? null :
-              group.fee === 0 ? 'توصيل مجاني' : `توصيل ${group.fee} ج.م`].filter(Boolean).join(' • ')}</Text>
-          )}
+          {!!group.time && <Text style={s.detail}>{group.time}</Text>}
+          {group.fee === 0 && <Text style={s.detail}>توصيل مجاني</Text>}
           {!!offer && <Text style={s.offer}>{offer} على الأصناف المعروضة</Text>}
         </Pressable>
       </View>
@@ -86,19 +143,27 @@ function Restaurant({ group, open, size }: {
         data={group.meals} initialNumToRender={4} windowSize={3}
         keyExtractor={meal => meal.id} contentContainerStyle={s.products}
         renderItem={({ item }) => (
-          <Pressable accessibilityRole="button" style={{ width: size }} onPress={() => open(item.id)}>
-            <Picture key={item.image} url={item.image} />
-            <Text numberOfLines={2} style={s.mealName}>
-              {item.title}{item.variant ? ' · ' + item.variant : ''}
-            </Text>
-            <View style={s.money}>
-              {discount(item) > 0 && <View style={s.marker} />}
-              <Text style={s.price}>{Number(item.price).toFixed(2)} ج.م</Text>
+          <View style={{ width: size }}>
+            <View style={{ height: size }}>
+              <Pressable accessibilityRole="button" accessibilityLabel={item.title}
+                onPress={() => open(item.id)}>
+                <Picture key={item.image} url={item.image} />
+              </Pressable>
+              <QuickAdd group={group} meal={item} />
             </View>
-            {item.original != null && item.original > item.price && (
-              <Text style={s.old}>{Number(item.original).toFixed(2)} ج.م</Text>
-            )}
-          </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => open(item.id)}>
+              <Text numberOfLines={2} style={s.mealName}>
+                {item.title}{item.variant ? ' · ' + item.variant : ''}
+              </Text>
+              <View style={s.money}>
+                {discount(item) > 0 && <View style={s.marker} />}
+                <Text style={s.price}>{Number(item.price).toFixed(2)} ج.م</Text>
+              </View>
+              {item.original != null && item.original > item.price && (
+                <Text style={s.old}>{Number(item.original).toFixed(2)} ج.م</Text>
+              )}
+            </Pressable>
+          </View>
         )} />
     </View>
   );
@@ -186,6 +251,59 @@ const s = StyleSheet.create({
   photo: { aspectRatio: 1, width: '100%', alignItems: 'center', justifyContent: 'center',
     borderRadius: 13, backgroundColor: cream, overflow: 'hidden', borderWidth: 1, borderColor: '#E9E5DF' },
   logo: { width: 76, aspectRatio: 1, backgroundColor: '#fff' },
+  productAddButton: {
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderColor: '#efefef',
+    borderRadius: 18,
+    borderWidth: 1,
+    bottom: 6,
+    height: 36,
+    justifyContent: 'center',
+    left: 6,
+    position: 'absolute',
+    width: 36,
+  },
+
+  productAddButtonPressed: {
+    transform: [
+      {
+        scale: 0.94,
+      },
+    ],
+  },
+
+  productQuantityContainer: {
+    alignItems: 'center',
+    backgroundColor:
+      NAVIENTY_NOW_COLORS.primary,
+    borderRadius: 18,
+    bottom: 6,
+    flexDirection: 'row',
+    height: 36,
+    justifyContent: 'center',
+    left: 3,
+    paddingHorizontal: 3,
+    position: 'absolute',
+
+  },
+
+  productQuantityButton: {
+    alignItems: 'center',
+    borderRadius: 14,
+    height: 28,
+    justifyContent: 'center',
+    width: 28,
+  },
+
+  productQuantityText: {
+    color: '#ffffff',
+    fontSize: 12.5,
+    fontWeight: '800',
+    width: 20,
+    textAlign: 'center',
+  },
+
   products: { paddingHorizontal: 16, gap: 9 },
   mealName: { marginTop: 5, color: ink, fontSize: 13, textAlign: 'right', fontWeight: '600', writingDirection: 'rtl' },
   money: { alignSelf: 'flex-end', marginTop: 3 },
