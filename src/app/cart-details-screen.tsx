@@ -1,4 +1,4 @@
-import { minimumMessage } from '../domain/cart-minimum';
+import { useCartMinimumHint } from '../hooks/use-cart-minimum-hint';
 import { Ionicons } from '@expo/vector-icons';
 import {
   Stack,
@@ -1653,7 +1653,7 @@ function StoreCartScreen() {
     [items],
   );
 
-  const minimumHint = minimumMessage(physicalCarts);
+  const minimumHint = useCartMinimumHint();
 
   const paymentFeeMethod =
     paymentMethods.find(

@@ -1,4 +1,4 @@
-import { minimumMessage } from '../../domain/cart-minimum';
+import { useCartMinimumHint } from '../../hooks/use-cart-minimum-hint';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -177,7 +177,7 @@ export default function Results({ card, areaId, close }: Props) {
   const insets = useSafeAreaInsets();
   const itemCount = useCartStore(selectCartItemCount);
   const subtotal = useCartStore(selectCartSubtotal);
-  const locked = useCartStore(state => !!minimumMessage(state.carts));
+  const locked = !!useCartMinimumHint(areaId);
   const bottomSpace = itemCount > 0
     ? 12 + 56 + Math.max(insets.bottom, 12) + 16 + (locked ? 56 : 0)
     : insets.bottom + 16;
