@@ -83,6 +83,9 @@ const ROOT_CATEGORY_IMAGES: Record<
   string,
   ImageSourcePropType
 > = {
+  milk: require('../../../assets/images/supermarket-categories/milk.webp'),
+  'ice-cream': require('../../../assets/images/supermarket-categories/ice-cream.webp'),
+  'snacks-chocolate-ice-cream': require('../../../assets/images/supermarket-categories/ice-cream.webp'),
   'fruit-veg': require('../../../assets/images/supermarket-categories/fruit-veg.webp'),
 
   bakery: require('../../../assets/images/supermarket-categories/bakery.webp'),
@@ -276,7 +279,7 @@ const SUBCATEGORY_IMAGES: Record<
 
   'snacks-chocolate-dried-snacks': require('../../../assets/images/supermarket-subcategories/snacks-chocolate-dried-snacks.webp'),
 
-  'snacks-chocolate-ice-cream': require('../../../assets/images/supermarket-subcategories/snacks-chocolate-ice-cream.webp'),
+  'snacks-chocolate-ice-cream': require('../../../assets/images/supermarket-categories/ice-cream.webp'),
 
   'condiments-basic-spices': require('../../../assets/images/supermarket-subcategories/condiments-basic-spices-seasonings.webp'),
 
@@ -391,34 +394,17 @@ function CategoryFilterVisual({
   fallbackKey?: string;
   remoteImageUrl?: string | null;
 }) {
-  if (remoteImageUrl) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const url = remoteImageUrl || section.imageUrl;
+  if (url && url !== failedUrl) {
     return (
       <ExpoImage
-        source={{
-          uri: remoteImageUrl,
-        }}
-        style={
-          styles.filterCategoryImage
-        }
+        source={{ uri: url }}
+        style={styles.filterCategoryImage}
         contentFit="cover"
         cachePolicy="memory-disk"
         transition={120}
-      />
-    );
-  }
-
-  if (section.imageUrl) {
-    return (
-      <ExpoImage
-        source={{
-          uri: section.imageUrl,
-        }}
-        style={
-          styles.filterCategoryImage
-        }
-        contentFit="cover"
-        cachePolicy="memory-disk"
-        transition={120}
+        onError={() => setFailedUrl(url)}
       />
     );
   }
