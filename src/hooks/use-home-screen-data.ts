@@ -11,6 +11,7 @@ import getAppBootstrap, {
   type City,
   type ServiceArea,
 } from '../services/bootstrap-service';
+import { readCachedAppBootstrap } from '../services/bootstrap-cache-service';
 import { isRetryablePublicQueryError } from '../lib/user-facing-error';
 import {
   listStores,
@@ -260,6 +261,7 @@ export function useHomeScreenData(
   });
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
       bootstrapRequestIdRef.current += 1;
@@ -291,27 +293,26 @@ export function useHomeScreenData(
         setBootstrapError(null);
       }
 
-      try {
-        const loadedBootstrap =
-          await getAppBootstrap();
+      const isCurrent = () =>
+        isMountedRef.current && bootstrapRequestIdRef.current === requestId;
 
-        if (
-          !isMountedRef.current ||
-          bootstrapRequestIdRef.current !==
-            requestId
-        ) {
-          return;
-        }
-
-        setBootstrap(loadedBootstrap);
-        setSelectedLocation(
-          (currentLocation) =>
-            resolvePreferredLocation(
-              loadedBootstrap,
-              savedServiceAreaIdRef.current,
-              currentLocation,
-            ),
+      function display(data: AppBootstrap) {
+        setBootstrap(data);
+        setSelectedLocation((current) =>
+          resolvePreferredLocation(data, savedServiceAreaIdRef.current, current),
         );
+        setIsBootstrapLoading(false);
+      }
+
+      // A late disk read must never replace fresh data or hide a server error.
+      let settled = false;
+      void readCachedAppBootstrap().then((cached) => {
+        if (cached && !settled && isCurrent()) display(cached);
+      });
+
+      try {
+        const fresh = await getAppBootstrap();
+        if (isCurrent()) display(fresh);
       } catch (error) {
         if (
           !isMountedRef.current ||
@@ -335,6 +336,7 @@ export function useHomeScreenData(
         setSelectedLocation(null);
         setBootstrapError(message);
       } finally {
+        settled = true;
         if (
           isMountedRef.current &&
           bootstrapRequestIdRef.current ===
@@ -490,23 +492,6 @@ export function useHomeScreenData(
             cachedStores,
           );
 
-        const cachedSuggestions =
-          cachedStoreIdsKey
-            ? await readCachedHomeSuggestions(
-                locationKey,
-                cachedStoreIdsKey,
-              )
-            : null;
-
-        if (
-          cancelled ||
-          !isMountedRef.current ||
-          storesRequestIdRef.current !==
-            requestId
-        ) {
-          return;
-        }
-
         hydratedFromCache = true;
         activeStoreIdsKeyRef.current =
           cachedStoreIdsKey;
@@ -516,12 +501,19 @@ export function useHomeScreenData(
           items: cachedStores,
         });
 
-        if (cachedSuggestions) {
-          setSuggestionsSnapshot({
-            locationKey,
-            storeIdsKey:
-              cachedStoreIdsKey,
-            items: cachedSuggestions,
+        if (cachedStoreIdsKey) {
+          void readCachedHomeSuggestions(locationKey, cachedStoreIdsKey).then((items) => {
+            if (
+              !items || cancelled || !isMountedRef.current ||
+              storesRequestIdRef.current !== requestId ||
+              activeStoreIdsKeyRef.current !== cachedStoreIdsKey
+            ) return;
+            setSuggestionsSnapshot((current) =>
+              current.locationKey === locationKey &&
+              current.storeIdsKey === cachedStoreIdsKey
+                ? current
+                : { locationKey, storeIdsKey: cachedStoreIdsKey, items },
+            );
           });
         }
       }
@@ -702,9 +694,11 @@ export function useHomeScreenData(
       }
     }
 
-    void loadSuggestions();
+    // Give the visible category and store images priority over search hints.
+    const timer = setTimeout(() => void loadSuggestions(), 650);
 
     return () => {
+      clearTimeout(timer);
       cancelled = true;
     };
   }, [locationKey, storeIdsKey]);
