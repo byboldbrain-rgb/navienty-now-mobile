@@ -1,3 +1,4 @@
+import { orderImageUrl } from '../../domain/order-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
 import {
@@ -214,6 +215,7 @@ function ActiveOrderStoreArtwork({
     ? getServiceCategoryImageUrl(statusImages, imageCategory, 'order-status')
     : null;
 
+  const restaurant = imageCategory === 'restaurants';
   const initialLogoUrl =
     store?.logoUrl?.trim() ?? '';
 
@@ -237,10 +239,7 @@ function ActiveOrderStoreArtwork({
       },
     );
 
-  const [
-    imageFailed,
-    setImageFailed,
-  ] = useState(false);
+  const [failed, setFailed] = useState<string[]>([]);
 
   const [
     isResolvingArtwork,
@@ -265,10 +264,9 @@ function ActiveOrderStoreArtwork({
   useEffect(() => {
     let cancelled = false;
 
-    setImageFailed(false);
+    setFailed([]);
 
-    // Use the status-specific image without waiting for catalog RPC.
-    if (categoryStatusImageUrl) {
+    if (categoryStatusImageUrl && !restaurant) {
       setIsResolvingArtwork(false);
       return () => {
         cancelled = true;
@@ -360,6 +358,7 @@ function ActiveOrderStoreArtwork({
     initialLogoUrl,
     order.storeId,
     categoryStatusImageUrl,
+    restaurant,
   ]);
 
   const logoUrl =
@@ -376,14 +375,10 @@ function ActiveOrderStoreArtwork({
       resolvedArtwork.categorySlug,
     );
 
-  const remoteImageUrl =
-    categoryStatusImageUrl ||
-    remoteStoreImageUrl ||
-    orderItemImageUrl;
-
-  const canShowRemoteImage =
-    remoteImageUrl.length > 0 &&
-    !imageFailed;
+  const remoteImageUrl = orderImageUrl(
+    restaurant, remoteStoreImageUrl, categoryStatusImageUrl, failed, orderItemImageUrl,
+  );
+  const canShowRemoteImage = !!remoteImageUrl;
 
   const localImageSource =
     !canShowRemoteImage
@@ -403,7 +398,7 @@ function ActiveOrderStoreArtwork({
             `صورة ${order.storeName}`
           }
           cachePolicy="memory-disk"
-          contentFit="cover"
+          contentFit={restaurant ? 'contain' : 'cover'}
           source={{
             uri: remoteImageUrl,
           }}
@@ -412,7 +407,7 @@ function ActiveOrderStoreArtwork({
           }
           transition={0}
           onError={() => {
-            setImageFailed(true);
+            setFailed(previous => [...previous, remoteImageUrl]);
           }}
         />
       ) : localImageSource ? (

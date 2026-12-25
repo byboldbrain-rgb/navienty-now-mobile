@@ -1,3 +1,5 @@
+import { useCustomerStore } from '../store/customer-store';
+import { orderImageUrl } from '../domain/order-image';
 import { Ionicons } from '@expo/vector-icons';
 import {
   useFocusEffect,
@@ -434,10 +436,12 @@ function StoreImage({
   order,
   storeImageUrl,
   categoryArtworkUrl,
+  restaurant,
 }: {
   order: Order;
   storeImageUrl?: string | null;
   categoryArtworkUrl?: string | null;
+  restaurant: boolean;
 }) {
   const localStoreImage =
     getLocalStoreImageSource(
@@ -449,27 +453,17 @@ function StoreImage({
       order,
     );
 
-  // A configured per-screen category image takes precedence over both
-  // store logos and packaged service icons. On load failure, fall back
-  // to the original artwork rather than showing an empty thumbnail.
-  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
-
-  const configuredUrl = categoryArtworkUrl?.trim() || null;
-  const originalUrl = storeImageUrl ?? embeddedImageUrl;
-  const activeConfiguredUrl =
-    configuredUrl && configuredUrl !== failedImageUrl
-      ? configuredUrl
-      : null;
-  const imageUrl =
-    activeConfiguredUrl ??
-    (originalUrl !== failedImageUrl ? originalUrl : null);
-
+  const [failed, setFailed] = useState<string[]>([]);
   useEffect(() => {
-    setFailedImageUrl(null);
-  }, [categoryArtworkUrl, storeImageUrl, embeddedImageUrl, order.storeName]);
+    setFailed([]);
+  }, [categoryArtworkUrl, storeImageUrl, embeddedImageUrl, order.storeId]);
 
+  const imageUrl = orderImageUrl(
+    restaurant, storeImageUrl || embeddedImageUrl, categoryArtworkUrl, failed, embeddedImageUrl,
+  );
   const shouldShowRemoteImage = Boolean(imageUrl);
-  const shouldShowLocalImage = Boolean(localStoreImage) && !activeConfiguredUrl;
+  const shouldShowLocalImage = !restaurant && !!localStoreImage &&
+    imageUrl !== categoryArtworkUrl?.trim();
 
   return (
     <View
@@ -492,12 +486,12 @@ function StoreImage({
           source={{
             uri: imageUrl!,
           }}
-          resizeMode="cover"
+          resizeMode={restaurant ? 'contain' : 'cover'}
           style={
             styles.storeImage
           }
           onError={() => {
-            setFailedImageUrl(imageUrl);
+            setFailed(previous => [...previous, imageUrl]);
           }}
         />
       ) : localStoreImage ? (
@@ -813,12 +807,14 @@ function OrderCard({
   order,
   storeImageUrl,
   categoryArtworkUrl,
+  restaurant,
   onPress,
   onReorder,
 }: {
   order: Order;
   storeImageUrl?: string | null;
   categoryArtworkUrl?: string | null;
+  restaurant: boolean;
   onPress: () => void;
   onReorder?: () => void;
 }) {
@@ -924,6 +920,7 @@ function OrderCard({
               storeImageUrl={
                 storeImageUrl
               }
+              restaurant={restaurant}
               categoryArtworkUrl={categoryArtworkUrl}
             />
 
@@ -1252,12 +1249,13 @@ export default function OrdersScreen() {
    *
    * storeId -> logoUrl / coverImageUrl
    */
+  const serviceAreaId = useCustomerStore(state => state.locationServiceAreaId);
   const loadStoreImages =
     useCallback(
       async () => {
         try {
           const stores =
-            await listStores();
+            await listStores({ serviceAreaId: serviceAreaId ?? undefined });
 
           const nextStoreImages:
             StoreImageMap =
@@ -1269,8 +1267,8 @@ export default function OrdersScreen() {
             of stores
           ) {
             const imageUrl =
-              store.logoUrl ??
-              store.coverImageUrl ??
+              store.logoUrl?.trim() ||
+              store.coverImageUrl?.trim() ||
               null;
 
             nextStoreImages[
@@ -1296,7 +1294,7 @@ export default function OrdersScreen() {
           );
         }
       },
-      [],
+      [serviceAreaId],
     );
 
   useFocusEffect(
@@ -1722,6 +1720,7 @@ export default function OrdersScreen() {
                         order
                       }
                       storeImageUrl={storeImageUrl}
+                      restaurant={imageCategory === 'restaurants'}
                       categoryArtworkUrl={categoryArtworkUrl}
                       onPress={() =>
                         openOrderDetails(

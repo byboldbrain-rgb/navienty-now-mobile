@@ -1,3 +1,4 @@
+import { orderImageUrl } from '../../domain/order-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
@@ -1539,6 +1540,7 @@ function RecentOrderArtwork({
   store: StoreSummary | null;
   overrideImageUrl?: string | null;
 }) {
+  const restaurant = getOrderArtworkCategory(order, store) === 'restaurants';
   const initialLogoUrl =
     store?.logoUrl?.trim() ?? '';
 
@@ -1569,8 +1571,7 @@ function RecentOrderArtwork({
         !initialCoverImageUrl,
     );
 
-  const [imageFailed, setImageFailed] =
-    useState(false);
+  const [failed, setFailed] = useState<string[]>([]);
 
   const orderItemImageUrl =
     order.items
@@ -1586,11 +1587,9 @@ function RecentOrderArtwork({
   useEffect(() => {
     let cancelled = false;
 
-    setImageFailed(false);
+    setFailed([]);
 
-    // A configured placement overrides the store logo without another
-    // catalog lookup. If removed, normal store artwork resumes.
-    if (overrideImageUrl) {
+    if (overrideImageUrl && !restaurant) {
       setIsResolvingArtwork(false);
       return () => {
         cancelled = true;
@@ -1676,6 +1675,7 @@ function RecentOrderArtwork({
     initialLogoUrl,
     order.storeId,
     overrideImageUrl,
+    restaurant,
   ]);
 
   const logoUrl =
@@ -1693,14 +1693,10 @@ function RecentOrderArtwork({
       resolvedArtwork.categorySlug,
     );
 
-  const remoteImageUrl =
-    overrideImageUrl?.trim() ||
-    remoteStoreImageUrl ||
-    orderItemImageUrl;
-
-  const canShowRemoteImage =
-    remoteImageUrl.length > 0 &&
-    !imageFailed;
+  const remoteImageUrl = orderImageUrl(
+    restaurant, remoteStoreImageUrl, overrideImageUrl, failed, orderItemImageUrl,
+  );
+  const canShowRemoteImage = !!remoteImageUrl;
 
   const localImageSource =
     !canShowRemoteImage
@@ -1720,7 +1716,7 @@ function RecentOrderArtwork({
           accessibilityLabel={
             `شعار ${order.storeName}`
           }
-          contentFit="cover"
+          contentFit={restaurant ? 'contain' : 'cover'}
           source={{
             uri: remoteImageUrl,
           }}
@@ -1728,7 +1724,7 @@ function RecentOrderArtwork({
             styles.recentOrderArtworkImage
           }
           onError={() => {
-            setImageFailed(true);
+            setFailed(previous => [...previous, remoteImageUrl]);
           }}
         transition={0}
         />
