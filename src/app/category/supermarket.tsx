@@ -309,6 +309,12 @@ const SUPERMARKET_CATEGORIES: SupermarketCategoryDefinition[] = [
     imageSource: require('../../../assets/images/supermarket-categories/frozen-food.webp'),
   },
   {
+    key: 'milk',
+    label: 'حليب',
+    aliases: ['milk'],
+    imageSource: require('../../../assets/images/supermarket-categories/milk.webp'),
+  },
+  {
     key: 'dairy-eggs',
     label: 'الألبان والبيض',
     aliases: [
@@ -398,6 +404,12 @@ const SUPERMARKET_CATEGORIES: SupermarketCategoryDefinition[] = [
       'chocolate-and-snacks',
     ],
     imageSource: require('../../../assets/images/supermarket-categories/snacks-chocolate.webp'),
+  },
+  {
+    key: 'ice-cream',
+    label: 'آيس كريم',
+    aliases: ['snacks-chocolate-ice-cream', 'ice-cream'],
+    imageSource: require('../../../assets/images/supermarket-categories/ice-cream.webp'),
   },
   {
     key: 'condiments',
@@ -1916,10 +1928,13 @@ function CategoryVisual({
 }: {
   item: CategoryDisplayItem;
 }) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   return (
     <View style={styles.categoryImageBox}>
-      {item.imageUrl ? (
+      {item.imageUrl && failedUrl !== item.imageUrl ? (
         <Image
+          defaultSource={item.imageSource ?? undefined}
+          onError={() => setFailedUrl(item.imageUrl)}
           source={{
             uri: item.imageUrl,
           }}
