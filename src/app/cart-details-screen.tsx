@@ -1,4 +1,4 @@
-import { minimumMessage, remainingForOrder } from '../domain/cart-minimum';
+import { minimumMessage } from '../domain/cart-minimum';
 import { Ionicons } from '@expo/vector-icons';
 import {
   Stack,
@@ -1653,7 +1653,7 @@ function StoreCartScreen() {
     [items],
   );
 
-  const minimumGap = remainingForOrder(subtotal);
+  const minimumHint = minimumMessage(physicalCarts);
 
   const paymentFeeMethod =
     paymentMethods.find(
@@ -2857,7 +2857,7 @@ function StoreCartScreen() {
   }
 
   function handleCheckout() {
-    if (minimumGap > 0) return;
+    if (!!minimumHint) return;
     if (!storeId) {
       return;
     }
@@ -4444,9 +4444,9 @@ function StoreCartScreen() {
           },
         ]}
       >
-        {minimumGap > 0 && (
+        {!!minimumHint && (
           <Text style={{ textAlign: 'center', color: '#737373', marginBottom: 10 }}>
-            {minimumMessage(minimumGap)}
+            {minimumHint}
           </Text>
         )}
         <View style={styles.checkoutBar}>
@@ -4471,12 +4471,12 @@ function StoreCartScreen() {
           <Pressable
             style={({ pressed }) => [
               styles.checkoutButton,
-              minimumGap > 0 && { backgroundColor: '#AAA' },
+              !!minimumHint && { backgroundColor: '#AAA' },
 
               pressed &&
                 styles.bottomButtonPressed,
             ]}
-            disabled={minimumGap > 0}
+            disabled={!!minimumHint}
             onPress={handleCheckout}
           >
             <Text

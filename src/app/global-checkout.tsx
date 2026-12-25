@@ -1,4 +1,4 @@
-import { minimumMessage, remainingForOrder } from '../domain/cart-minimum';
+import { minimumMessage } from '../domain/cart-minimum';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -58,7 +58,7 @@ export default function GlobalCheckoutScreen() {
   const carts = useCartStore((state) => state.carts);
   const itemCount = useCartStore(selectAllCartItemCount);
   const subtotal = useCartStore(selectAllCartSubtotal);
-  const remaining = remainingForOrder(subtotal);
+  const minimumHint = minimumMessage(carts);
   const clearAllCarts = useCartStore((state) => state.clearAllCarts);
 
   const savedName = useCustomerStore((state) => state.customerName);
@@ -130,7 +130,7 @@ export default function GlobalCheckoutScreen() {
   }
 
   async function submit() {
-    if (remaining > 0) return;
+    if (!!minimumHint) return;
     const phone = normalizePhone(phoneNumber);
     if (!groups.length || itemCount <= 0) {
       Alert.alert('السلة فاضية', 'أضف منتجات الأول ثم حاول مرة أخرى.');
@@ -386,10 +386,10 @@ export default function GlobalCheckoutScreen() {
       </ScrollView>
 
       <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-        {remaining > 0 && <Text style={{ textAlign: 'center', color: '#737373', marginBottom: 10 }}>{minimumMessage(remaining)}</Text>}
+        {!!minimumHint && <Text style={{ textAlign: 'center', color: '#737373', marginBottom: 10 }}>{minimumHint}</Text>}
         <Pressable
-          disabled={remaining > 0 || isSubmitting || total === null}
-          style={[styles.submitButton, (remaining > 0 || isSubmitting || total === null) && styles.disabled]}
+          disabled={!!minimumHint || isSubmitting || total === null}
+          style={[styles.submitButton, (!!minimumHint || isSubmitting || total === null) && styles.disabled]}
           onPress={() => void submit()}
         >
           {isSubmitting ? (

@@ -1,4 +1,5 @@
-import { minimumMessage, remainingForOrder } from '../../domain/cart-minimum';
+import { useCartStore } from '../../store/global-cart-store';
+import { minimumMessage } from '../../domain/cart-minimum';
 import {
   useCallback,
   useEffect,
@@ -129,6 +130,7 @@ export function CategoryCartDockView({
   onPress,
 }: CategoryCartDockProps) {
   const insets = useSafeAreaInsets();
+  const minimumHint = useCartStore(state => minimumMessage(state.carts));
 
   const visibilityAnimation = useRef(
     new Animated.Value(1),
@@ -203,8 +205,7 @@ export function CategoryCartDockView({
     return null;
   }
 
-  const remaining = remainingForOrder(normalizedSubtotal);
-  const locked = remaining > 0;
+  const locked = !!minimumHint;
 
   const dockTranslateY =
     visibilityAnimation.interpolate({
@@ -234,14 +235,14 @@ export function CategoryCartDockView({
       ]}
     >
       {locked && (
-        <Text accessibilityLiveRegion="polite" style={styles.minimumHint}>
-          {minimumMessage(remaining)}
+        <Text numberOfLines={2} adjustsFontSizeToFit accessibilityLiveRegion="polite" style={styles.minimumHint}>
+          {minimumHint}
         </Text>
       )}
       <Pressable
         disabled={locked}
         accessibilityState={{ disabled: locked }}
-        accessibilityHint={locked ? minimumMessage(remaining) : undefined}
+        accessibilityHint={locked ? minimumHint : undefined}
         accessibilityRole="button"
         accessibilityLabel={`عرض السلة، ${itemCount} منتجات، الإجمالي ${formatAmount(
           normalizedSubtotal,
