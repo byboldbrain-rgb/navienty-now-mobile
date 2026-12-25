@@ -421,7 +421,6 @@ function StoreArtwork({
   const logoUrl =
     getStoreLogoUrl(store);
 
-  const discount = discountLabel(store);
   const canShowCover =
     Boolean(coverUrl) &&
     !coverFailed;
@@ -464,14 +463,6 @@ function StoreArtwork({
             </Text>
           </View>
         )}
-
-        {discount ? (
-          <View pointerEvents="none" style={styles.discountRibbon}>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={styles.discountText}>
-              {discount}
-            </Text>
-          </View>
-        ) : null}
 
         {store.isManuallyClosed && (
           <View
@@ -1189,6 +1180,7 @@ export default function RestaurantsScreen() {
               );
 
             // Match the fee for the customer's selected delivery area.
+            const discount = discountLabel(store);
             const hasFreeDelivery =
               Boolean(savedServiceAreaId) &&
               store.hasExplicitDeliveryFee === true &&
@@ -1204,7 +1196,7 @@ export default function RestaurantsScreen() {
                   accessibilityLabel={
                     store.isManuallyClosed
                       ? `${store.name} مغلق`
-                      : [`فتح ${store.name}`, discountLabel(store)].filter(Boolean).join('، ')
+                      : [`فتح ${store.name}`, discount].filter(Boolean).join('، ')
                   }
                   accessibilityRole="button"
                   style={({
@@ -1352,13 +1344,20 @@ export default function RestaurantsScreen() {
                       </View>
                     )}
 
-                    {hasFreeDelivery && (
-                      <View style={styles.freeDeliveryBadge}>
-                        <Text style={styles.freeDeliveryBadgeText}>
-                          توصيل مجاني
-                        </Text>
+                    {hasFreeDelivery || discount ? (
+                      <View style={styles.offerRow}>
+                        {hasFreeDelivery && (
+                          <View style={styles.offerBadge}>
+                            <Text style={styles.offerBadgeText}>توصيل مجاني</Text>
+                          </View>
+                        )}
+                        {discount ? (
+                          <View style={styles.offerBadge}>
+                            <Text style={styles.offerBadgeText}>{discount}</Text>
+                          </View>
+                        ) : null}
                       </View>
-                    )}
+                    ) : null}
                   </View>
                 </Pressable>
               </View>
@@ -2585,25 +2584,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
 
-  discountRibbon: {
-    backgroundColor: NAVIENTY_NOW_COLORS.primaryPale,
-    borderBottomLeftRadius: 12,
-    borderTopLeftRadius: 12,
-    maxWidth: '90%',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    position: 'absolute',
-    right: 0,
-    top: 14,
-  },
-
-  discountText: {
-    color: NAVIENTY_NOW_COLORS.primaryDark,
-    fontSize: 15,
-    fontWeight: '800',
-    writingDirection: 'rtl',
-  },
-
   closedOverlay: {
     alignItems: 'center',
     backgroundColor:
@@ -2708,18 +2688,24 @@ const styles = StyleSheet.create({
     minHeight: 22,
   },
 
-  freeDeliveryBadge: {
+  offerRow: {
+    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 6,
+  },
+
+  offerBadge: {
     alignItems: 'center',
-    alignSelf: 'flex-end',
     backgroundColor: '#E6F8E9',
     borderRadius: 9,
     justifyContent: 'center',
-    marginTop: 6,
+    maxWidth: '100%',
     paddingHorizontal: 9,
     paddingVertical: 3,
   },
 
-  freeDeliveryBadgeText: {
+  offerBadgeText: {
     color: '#167A3A',
     fontSize: 12,
     fontWeight: '700',
