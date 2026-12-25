@@ -10,8 +10,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { publicSupabase } from '../../lib/supabase';
-import { useCartStore } from '../../store/global-cart-store';
+import { selectCartItemCount, selectCartSubtotal, useCartStore } from '../../store/global-cart-store';
 import { NAVIENTY_NOW_COLORS } from '../../theme/navienty-now-theme';
+
+import { CategoryCartDockView } from '../cart/category-cart-dock';
 
 type Meal = {
   variantId: string | null; description: string | null; icon: string | null; ageRestricted: boolean;
@@ -172,6 +174,11 @@ function Restaurant({ group, open, size }: {
 export default function Results({ card, areaId, close }: Props) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const itemCount = useCartStore(selectCartItemCount);
+  const subtotal = useCartStore(selectCartSubtotal);
+  const bottomSpace = itemCount > 0
+    ? 12 + 56 + Math.max(insets.bottom, 12) + 16
+    : insets.bottom + 16;
   const { width } = useWindowDimensions();
   const [groups, setGroups] = useState<Group[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -209,7 +216,7 @@ export default function Results({ card, areaId, close }: Props) {
         </View>
         <FlatList style={s.list} data={groups ?? []} keyExtractor={g => g.id}
           initialNumToRender={4} windowSize={5}
-          contentContainerStyle={{ paddingTop: 14, paddingBottom: insets.bottom + 16 }}
+          contentContainerStyle={{ paddingTop: 14, paddingBottom: bottomSpace }}
           ListEmptyComponent={failed ? (
             <Pressable onPress={() => retry(n => n + 1)}>
               <Text style={s.notice}>تعذر تحميل الوجبات، اضغط للمحاولة تاني</Text>
@@ -226,6 +233,19 @@ export default function Results({ card, areaId, close }: Props) {
                 } });
               }} />
           )} />
+        {/* A native modal sits above the app's bottom-action host. */}
+        {itemCount > 0 && (
+          <CategoryCartDockView
+            itemCount={itemCount}
+            subtotal={subtotal}
+            minimumOrder={0}
+            isScrollingDown={false}
+            onPress={() => {
+              close();
+              router.push('/cart');
+            }}
+          />
+        )}
       </View>
     </Modal>
   );
