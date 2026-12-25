@@ -1,4 +1,4 @@
-import { minimumMessage } from '../domain/cart-minimum';
+import { useCartMinimumHint } from '../hooks/use-cart-minimum-hint';
 import { Ionicons } from '@expo/vector-icons';
 import {
   useLocalSearchParams,
@@ -720,7 +720,7 @@ function StoreCheckoutScreen() {
       0,
     );
 
-  const minimumHint = minimumMessage(physicalCarts);
+  const minimumHint = useCartMinimumHint(deliveryResolution?.serviceAreaId);
 
   // A multi-store checkout charges each store's own delivery exactly once.
   // Until all RPCs have resolved we keep the price pending and disable submit.

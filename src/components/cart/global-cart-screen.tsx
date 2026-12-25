@@ -1,4 +1,4 @@
-import { minimumMessage } from '../../domain/cart-minimum';
+import { useCartMinimumHint } from '../../hooks/use-cart-minimum-hint';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -34,7 +34,7 @@ export default function GlobalCartScreen() {
   const carts = useCartStore((state) => state.carts);
   const itemCount = useCartStore(selectAllCartItemCount);
   const subtotal = useCartStore(selectAllCartSubtotal);
-  const minimumHint = minimumMessage(carts);
+  const minimumHint = useCartMinimumHint();
   const increase = useCartStore((state) => state.increaseStoreItem);
   const decrease = useCartStore((state) => state.decreaseStoreItem);
   const removeLine = useCartStore((state) => state.removeStoreLine);

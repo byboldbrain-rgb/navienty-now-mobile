@@ -1,5 +1,4 @@
-import { useCartStore } from '../../store/global-cart-store';
-import { minimumMessage } from '../../domain/cart-minimum';
+import { useCartMinimumHint } from '../../hooks/use-cart-minimum-hint';
 import {
   useCallback,
   useEffect,
@@ -130,7 +129,7 @@ export function CategoryCartDockView({
   onPress,
 }: CategoryCartDockProps) {
   const insets = useSafeAreaInsets();
-  const minimumHint = useCartStore(state => minimumMessage(state.carts));
+  const minimumHint = useCartMinimumHint();
 
   const visibilityAnimation = useRef(
     new Animated.Value(1),
