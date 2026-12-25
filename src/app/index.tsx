@@ -1,3 +1,4 @@
+import PurchasePoints from '../features/home/purchase-points';
 import {
   useFocusEffect,
   useRouter,
@@ -713,6 +714,10 @@ export default function HomeScreen() {
                 />
               ))}
             </ScrollView>
+          ) : null}
+
+          {authState.status === 'signedIn' && currentUserId ? (
+            <PurchasePoints key={currentUserId} />
           ) : null}
 
           {recentDeliveredOrders.length >
