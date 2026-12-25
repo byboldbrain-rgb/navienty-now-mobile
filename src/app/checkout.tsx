@@ -1,3 +1,4 @@
+import { minimumMessage, remainingForOrder } from '../domain/cart-minimum';
 import { Ionicons } from '@expo/vector-icons';
 import {
   useLocalSearchParams,
@@ -718,6 +719,8 @@ function StoreCheckoutScreen() {
           item.quantity,
       0,
     );
+
+  const minimumGap = remainingForOrder(subtotal);
 
   // A multi-store checkout charges each store's own delivery exactly once.
   // Until all RPCs have resolved we keep the price pending and disable submit.
@@ -1699,6 +1702,10 @@ function StoreCheckoutScreen() {
   /* -------------------------------- */
 
   async function submitOrder() {
+    if (minimumGap > 0) {
+      Alert.alert('الحد الأدنى للطلب', minimumMessage(minimumGap));
+      return;
+    }
     setSubmitted(true);
 
     if (
@@ -2762,6 +2769,7 @@ function StoreCheckoutScreen() {
             }) => [
               styles.submitButton,
               (
+                minimumGap > 0 ||
                 isSubmittingOrder ||
                 isLoadingSpinStatus
               ) &&
@@ -2772,6 +2780,7 @@ function StoreCheckoutScreen() {
                 styles.submitButtonPressed,
             ]}
             disabled={
+              minimumGap > 0 ||
               isSubmittingOrder ||
               isLoadingSpinStatus
             }
@@ -2793,7 +2802,9 @@ function StoreCheckoutScreen() {
               }
               numberOfLines={1}
             >
-              {isLoadingSpinStatus
+              {minimumGap > 0
+                ? `أضف ${minimumGap.toFixed(2)} ج.م`
+                : isLoadingSpinStatus
                 ? 'تحديث المكافأة...'
                 : 'متابعة'}
             </Text>

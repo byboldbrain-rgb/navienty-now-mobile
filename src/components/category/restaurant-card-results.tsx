@@ -1,3 +1,4 @@
+import { remainingForOrder } from '../../domain/cart-minimum';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -177,7 +178,7 @@ export default function Results({ card, areaId, close }: Props) {
   const itemCount = useCartStore(selectCartItemCount);
   const subtotal = useCartStore(selectCartSubtotal);
   const bottomSpace = itemCount > 0
-    ? 12 + 56 + Math.max(insets.bottom, 12) + 16
+    ? 12 + 56 + Math.max(insets.bottom, 12) + 16 + (remainingForOrder(subtotal) > 0 ? 40 : 0)
     : insets.bottom + 16;
   const { width } = useWindowDimensions();
   const [groups, setGroups] = useState<Group[] | null>(null);
