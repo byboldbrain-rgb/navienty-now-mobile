@@ -350,8 +350,9 @@ function buildSyntheticGlobalOrder(
           ),
           fallbackStatus,
         )
-      : cached?.order.status ??
-        fallbackStatus;
+      : group.status === 'cancelled'
+        ? 'cancelled'
+        : cached?.order.status ?? fallbackStatus;
 
   const submitted =
     group.status === 'submitted' ||
@@ -902,4 +903,14 @@ export async function cancelPendingWhatsAppOrder(
       new Date().toISOString(),
     cancellationReason: reason,
   };
+}
+
+export async function cancelMyUnconfirmedOrder(accessToken: string) {
+  const groupToken = decodeGlobalToken(accessToken);
+  const { data, error } = await supabase.rpc('cancel_my_unconfirmed_order_v1', {
+    p_token: groupToken ?? accessToken,
+    p_group: groupToken !== null,
+  });
+  if (error) throw error;
+  return data === true;
 }
