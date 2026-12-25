@@ -797,31 +797,11 @@ export default function RestaurantsScreen() {
           return true;
         });
 
-      return [...filtered].sort(
-        (first, second) => {
-          if (
-            first.isManuallyClosed !==
-            second.isManuallyClosed
-          ) {
-            return first.isManuallyClosed
-              ? 1
-              : -1;
-          }
-
-          if (
-            first.isFeatured !==
-            second.isFeatured
-          ) {
-            return first.isFeatured
-              ? -1
-              : 1;
-          }
-
-          return first.name.localeCompare(
-            second.name,
-            'ar',
-          );
-        },
+      // now.list_stores orders by is_featured DESC, sort_order, name_ar.
+      // Stable sort keeps that order in each group even after cuisine filtering.
+      return filtered.sort(
+        (first, second) =>
+          Number(first.isManuallyClosed) - Number(second.isManuallyClosed),
       );
     }, [
       selectedCuisineKeys,
