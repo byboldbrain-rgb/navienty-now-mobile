@@ -1,11 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
 import {
+  useFocusEffect,
   useLocalSearchParams,
   useRouter,
 } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -13,6 +15,7 @@ import {
 } from 'react';
 import {
   Animated,
+  AppState,
   FlatList,
   type ImageSourcePropType,
   Modal,
@@ -383,6 +386,18 @@ function prefetchRestaurantImages(
   });
 }
 
+function discountLabel(store: StoreSummary): string {
+  const offer = store.menuDiscount;
+  if (!offer || store.isManuallyClosed ||
+      !Number.isInteger(offer.percent) || offer.percent < 1 || offer.percent > 100) {
+    return '';
+  }
+
+  return offer.uniform
+    ? `خصم ${offer.percent}%`
+    : `خصم يصل إلى ${offer.percent}%`;
+}
+
 function StoreArtwork({
   priority = 'normal',
   store,
@@ -406,6 +421,7 @@ function StoreArtwork({
   const logoUrl =
     getStoreLogoUrl(store);
 
+  const discount = discountLabel(store);
   const canShowCover =
     Boolean(coverUrl) &&
     !coverFailed;
@@ -448,6 +464,14 @@ function StoreArtwork({
             </Text>
           </View>
         )}
+
+        {discount ? (
+          <View pointerEvents="none" style={styles.discountRibbon}>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={styles.discountText}>
+              {discount}
+            </Text>
+          </View>
+        ) : null}
 
         {store.isManuallyClosed && (
           <View
@@ -711,6 +735,36 @@ export default function RestaurantsScreen() {
   useEffect(() => {
     void loadRestaurants();
   }, [savedServiceAreaId]);
+
+  // Refresh offers after the public catalog's 60s TTL, without blocking browsing.
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      async function refreshOffers() {
+        if (AppState.currentState !== 'active') return;
+        try {
+          const fresh = await listStores({
+            categorySlug: RESTAURANTS_SLUG,
+            serviceAreaId: savedServiceAreaId ?? undefined,
+          });
+          if (active) setStores(fresh);
+        } catch {
+          // Keep the last successful list on transient network failures.
+        }
+      }
+
+      const timer = setInterval(() => void refreshOffers(), 61000);
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') void refreshOffers();
+      });
+      void refreshOffers();
+      return () => {
+        active = false;
+        clearInterval(timer);
+        subscription.remove();
+      };
+    }, [savedServiceAreaId]),
+  );
 
   const previewCuisines = cuisines;
 
@@ -1150,7 +1204,7 @@ export default function RestaurantsScreen() {
                   accessibilityLabel={
                     store.isManuallyClosed
                       ? `${store.name} مغلق`
-                      : `فتح ${store.name}`
+                      : [`فتح ${store.name}`, discountLabel(store)].filter(Boolean).join('، ')
                   }
                   accessibilityRole="button"
                   style={({
@@ -2529,6 +2583,25 @@ const styles = StyleSheet.create({
     color: '#66666C',
     fontSize: 24,
     fontWeight: '800',
+  },
+
+  discountRibbon: {
+    backgroundColor: '#B71938',
+    borderBottomLeftRadius: 12,
+    borderTopLeftRadius: 12,
+    maxWidth: '90%',
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    position: 'absolute',
+    right: 0,
+    top: 14,
+  },
+
+  discountText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '800',
+    writingDirection: 'rtl',
   },
 
   closedOverlay: {
