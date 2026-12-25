@@ -19,6 +19,7 @@ type Area = { areaId?: string | null };
 
 function Tile({ card, size, open }: { card: Card; size: number; open: () => void }) {
   const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [card.image_url]);
   const image = card.image_url && !failed;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={card.title_ar}
@@ -145,7 +146,7 @@ export default function RestaurantCards({ areaId }: Area) {
         showsHorizontalScrollIndicator={false}
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}>
         {cards.map(card => (
-          <Tile key={card.id + card.image_url} card={card} size={size} open={() => setSelected(card)} />
+          <Tile key={card.id} card={card} size={size} open={() => setSelected(card)} />
         ))}
       </ScrollView>
       {selected && <Results key={selected.id + areaId} card={selected} areaId={areaId}
@@ -156,8 +157,8 @@ export default function RestaurantCards({ areaId }: Area) {
 
 const styles = StyleSheet.create({
   rail: { direction: 'ltr', backgroundColor: colors.white },
-  tiles: { flexGrow: 1, flexDirection: 'row-reverse', gap: 10, paddingHorizontal: layout.pageGutter, paddingTop: 12 },
-  tile: { borderRadius: 17, overflow: 'hidden', backgroundColor: colors.primaryPale, justifyContent: 'flex-end' },
+  tiles: { flexGrow: 1, flexDirection: 'row-reverse', gap: 8, paddingHorizontal: 16, paddingTop: 12 },
+  tile: { borderRadius: 16, overflow: 'hidden', backgroundColor: colors.primaryPale, justifyContent: 'flex-end' },
   caption: { backgroundColor: colors.primaryDark, paddingVertical: 7, paddingHorizontal: 4 },
   captionText: { color: colors.white, textAlign: 'center', fontSize: 16, fontWeight: '800', writingDirection: 'rtl' },
   screen: { flex: 1, backgroundColor: colors.white },
