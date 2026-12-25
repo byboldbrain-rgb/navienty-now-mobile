@@ -1,3 +1,4 @@
+import { orderImageUrl } from '../../domain/order-image';
 import { Ionicons } from '@expo/vector-icons';
 import {
   useFocusEffect,
@@ -632,8 +633,9 @@ export default function OrderDetailsScreen() {
   const statusImageUrl = imageCategory
     ? getServiceCategoryImageUrl(orderStatusImages, imageCategory, 'order-status')
     : null;
-  const effectiveStoreImageUrl = [statusImageUrl, storeImageUrl]
-    .find((url) => Boolean(url && !failedStoreImageUrls.includes(url))) ?? null;
+  const effectiveStoreImageUrl = orderImageUrl(
+    imageCategory === 'restaurants', storeImageUrl, statusImageUrl, failedStoreImageUrls,
+  );
   const shouldShowStoreImage = Boolean(effectiveStoreImageUrl);
 
   return (
@@ -743,7 +745,7 @@ export default function OrderDetailsScreen() {
                   style={
                     styles.storeImage
                   }
-                  resizeMode="cover"
+                  resizeMode={imageCategory === 'restaurants' ? 'contain' : 'cover'}
                   fadeDuration={150}
                   onError={() => {
                     if (effectiveStoreImageUrl) {
