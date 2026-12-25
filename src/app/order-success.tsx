@@ -16,7 +16,6 @@ import {
   Alert,
   Image,
   type ImageSourcePropType,
-  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -30,6 +29,7 @@ import { getOrderArtworkCategory } from '../features/home/recent-order-routing';
 import { useServiceCategoryImages } from '../hooks/use-service-category-images';
 import { publicSupabase } from '../lib/supabase';
 import {
+  cancelMyUnconfirmedOrder,
   getMyOrders,
   getOrderByToken,
 } from '../services/order-service';
@@ -246,34 +246,13 @@ function getOrderFromState(
   );
 }
 
-function normalizeWhatsAppNumber(
-  phoneNumber: string,
-): string {
-  let digits =
-    phoneNumber.replace(
-      /\D/g,
-      '',
-    );
-
-  if (
-    digits.startsWith(
-      '00',
-    )
-  ) {
-    digits =
-      digits.slice(2);
-  }
-
-  if (
-    digits.startsWith(
-      '0',
-    )
-  ) {
-    digits =
-      `20${digits.slice(1)}`;
-  }
-
-  return digits;
+function canCancelOrder(current: Order) {
+  return (
+    (current.status === 'waiting-confirmation' ||
+      current.status === 'awaiting-whatsapp-send') &&
+    !current.confirmedAt && !current.preparingAt &&
+    !current.outForDeliveryAt && !current.deliveredAt && !current.cancelledAt
+  );
 }
 
 type RawOrderStoreCatalog = {
@@ -469,8 +448,8 @@ function StoreOrderSuccessScreen() {
   >(null);
 
   const [
-    isOpeningCancellation,
-    setIsOpeningCancellation,
+    isCancelling,
+    setIsCancelling,
   ] = useState(false);
 
   /*
@@ -693,6 +672,10 @@ function StoreOrderSuccessScreen() {
               recoveredOrder;
           }
 
+          // Ignore an older poll that finished after a successful cancellation.
+          if (getOrderFromState(orderId)?.status === 'cancelled' &&
+              latestOrder.status !== 'cancelled') return;
+
           const store =
             useOrdersStore
               .getState();
@@ -803,107 +786,44 @@ function StoreOrderSuccessScreen() {
     router.replace('/');
   }
 
-  async function openCancellationWhatsApp() {
-    if (
-      !order ||
-      isOpeningCancellation
-    ) {
-      return;
-    }
-
-    if (
-      order.status ===
-      'delivered'
-    ) {
-      Alert.alert(
-        'تم توصيل الطلب',
-        'لا يمكن طلب إلغاء طلب تم توصيله بالفعل.',
-      );
-
-      return;
-    }
-
-    if (
-      order.status ===
-      'cancelled'
-    ) {
-      return;
-    }
-
-    const whatsappNumber =
-      normalizeWhatsAppNumber(
-        order.whatsappNumber,
-      );
-
-    if (!whatsappNumber) {
-      Alert.alert(
-        'تعذر إرسال طلب الإلغاء',
-        'رقم واتساب الخاص بالطلب غير متاح حاليًا.',
-      );
-
-      return;
-    }
-
-    /*
-     * The order code is deliberately included in the WhatsApp message
-     * even though it is no longer shown in the customer interface.
-     * Operations still need a reliable way to identify the exact order.
-     */
-    const cancellationMessage =
-      `مرحبًا، أريد إلغاء طلبي رقم ${order.orderCode} من ${order.storeName}.`;
-
-    const whatsappUrl =
-      `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
-        cancellationMessage,
-      )}`;
-
+  async function cancelOrder(current: Order) {
+    setIsCancelling(true);
     try {
-      setIsOpeningCancellation(
-        true,
-      );
-
-      await Linking.openURL(
-        whatsappUrl,
-      );
-    } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : 'تعذر فتح واتساب.';
-
-      Alert.alert(
-        'تعذر فتح واتساب',
-        message,
-      );
+      const ok = await cancelMyUnconfirmedOrder(current.accessToken);
+      if (ok) {
+        const latest = getOrderFromState(current.id);
+        if (latest?.accessToken === current.accessToken) {
+          useOrdersStore.getState().upsertOrder({
+            ...latest,
+            status: 'cancelled',
+            cancelledAt: new Date().toISOString(),
+            cancellationReason: 'customer_cancelled_before_confirmation',
+          });
+        }
+        Alert.alert('تم إلغاء الطلب');
+      } else {
+        Alert.alert('الإلغاء غير متاح', 'تغيّرت حالة الطلب أو تم تأكيده بالفعل.');
+      }
+    } catch {
+      Alert.alert('تعذّر التحقق من الإلغاء', 'راجع حالة الطلب قبل المحاولة مرة أخرى.');
     } finally {
-      setIsOpeningCancellation(
-        false,
-      );
+      await refreshOrder({ silent: true });
+      setIsCancelling(false);
     }
   }
 
   function requestCancellation() {
-    if (
-      !order ||
-      isOpeningCancellation
-    ) {
-      return;
-    }
-
+    if (!order || isCancelling || !canCancelOrder(order)) return;
+    const current = order;
     Alert.alert(
       'إلغاء الطلب',
-      'هل أنت متأكد أنك تريد طلب إلغاء هذا الأوردر؟ سيتم فتح واتساب لإرسال طلب الإلغاء إلى فريق Navienty Now.',
+      'هل تريد إلغاء الطلب بالكامل؟ لو الطلب من أكتر من متجر، الإلغاء هيشمل كل المتاجر.',
       [
-        {
-          text: 'لا، رجوع',
-          style: 'cancel',
-        },
+        { text: 'رجوع', style: 'cancel' },
         {
           text: 'إلغاء الطلب',
           style: 'destructive',
-          onPress: () => {
-            void openCancellationWhatsApp();
-          },
+          onPress: () => void cancelOrder(current),
         },
       ],
     );
@@ -1035,10 +955,6 @@ function StoreOrderSuccessScreen() {
     order.status ===
     'cancelled';
 
-  const isDelivered =
-    order.status ===
-    'delivered';
-
   const printJob =
     order.items.find(
       (item) =>
@@ -1049,9 +965,7 @@ function StoreOrderSuccessScreen() {
   const hasPrintJob =
     printJob !== null;
 
-  const canRequestCancellation =
-    !isCancelled &&
-    !isDelivered;
+  const canRequestCancellation = canCancelOrder(order);
 
   // A dedicated image for the status/tracking screen. This does not
   // change 'orders', 'home/reorder' or the Home category image.
@@ -1325,8 +1239,9 @@ function StoreOrderSuccessScreen() {
                       styles.cancelledDescription
                     }
                   >
-                    {order.cancellationReason ||
-                      'تم إلغاء هذا الطلب ولن يتم استكمال تنفيذه.'}
+                    {order.cancellationReason === 'customer_cancelled_before_confirmation'
+                      ? 'ألغيت الطلب قبل التأكيد.'
+                      : order.cancellationReason || 'تم إلغاء هذا الطلب ولن يتم استكمال تنفيذه.'}
                   </Text>
                 </View>
               </View>
@@ -1843,25 +1758,25 @@ function StoreOrderSuccessScreen() {
               <Pressable
                 accessibilityRole="button"
                 disabled={
-                  isOpeningCancellation
+                  isCancelling
                 }
                 style={({
                   pressed,
                 }) => [
                   styles.cancelOrderButton,
 
-                  isOpeningCancellation &&
+                  isCancelling &&
                     styles.cancelOrderButtonDisabled,
 
                   pressed &&
-                    !isOpeningCancellation &&
+                    !isCancelling &&
                     styles.cancelOrderButtonPressed,
                 ]}
                 onPress={
                   requestCancellation
                 }
               >
-                {isOpeningCancellation ? (
+                {isCancelling ? (
                   <ActivityIndicator
                     size="small"
                     color={
