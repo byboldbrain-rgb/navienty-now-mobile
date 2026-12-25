@@ -311,7 +311,10 @@ function CategoryArtwork({
         }
         resizeMode="contain"
         source={imageSource}
-        style={styles.categoryImage}
+        style={[
+          styles.categoryImage,
+          category.slug === 'supermarket' && styles.martCategoryImage,
+        ]}
         onError={() => {
           if (canShowRemoteImage) {
             setRemoteImageFailed(true);
@@ -2785,6 +2788,10 @@ const styles = StyleSheet.create({
   categoryImage: {
     height: '96%',
     width: '96%',
+  },
+
+  martCategoryImage: {
+    transform: [{ scale: 1.1 }],
   },
 
   categoryFallbackIcon: {
