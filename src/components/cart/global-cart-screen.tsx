@@ -1,3 +1,4 @@
+import { minimumMessage, remainingForOrder } from '../../domain/cart-minimum';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -33,6 +34,7 @@ export default function GlobalCartScreen() {
   const carts = useCartStore((state) => state.carts);
   const itemCount = useCartStore(selectAllCartItemCount);
   const subtotal = useCartStore(selectAllCartSubtotal);
+  const remaining = remainingForOrder(subtotal);
   const increase = useCartStore((state) => state.increaseStoreItem);
   const decrease = useCartStore((state) => state.decreaseStoreItem);
   const removeLine = useCartStore((state) => state.removeStoreLine);
@@ -217,7 +219,8 @@ export default function GlobalCartScreen() {
       </ScrollView>
 
       <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-        <Pressable style={styles.checkoutButton} onPress={() => router.push('/global-location-picker')}>
+        {remaining > 0 && <Text style={{ textAlign: 'center', color: '#737373', marginBottom: 10 }}>{minimumMessage(remaining)}</Text>}
+        <Pressable disabled={remaining > 0} style={[styles.checkoutButton, remaining > 0 && { backgroundColor: '#AAA' }]} onPress={() => router.push('/global-location-picker')}>
           <Text style={styles.checkoutTotal}>{total === null ? 'حدد الموقع' : money(total)}</Text>
           <Text style={styles.checkoutText}>تابع للدفع</Text>
           <View style={styles.checkoutIcon}>

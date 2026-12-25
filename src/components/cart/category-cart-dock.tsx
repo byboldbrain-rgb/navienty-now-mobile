@@ -1,3 +1,4 @@
+import { minimumMessage, remainingForOrder } from '../../domain/cart-minimum';
 import {
   useCallback,
   useEffect,
@@ -27,7 +28,7 @@ type CategoryCartDockProps = {
   subtotal: number;
   /**
    * Kept temporarily for backward compatibility with existing callers.
-   * The Cart dock no longer displays or enforces a store minimum order.
+   * The threshold applies to the combined cart.
    */
   minimumOrder: number;
   currencyCode?: string | null;
@@ -202,6 +203,9 @@ export function CategoryCartDockView({
     return null;
   }
 
+  const remaining = remainingForOrder(normalizedSubtotal);
+  const locked = remaining > 0;
+
   const dockTranslateY =
     visibilityAnimation.interpolate({
       inputRange: [0, 1],
@@ -229,7 +233,15 @@ export function CategoryCartDockView({
         },
       ]}
     >
+      {locked && (
+        <Text accessibilityLiveRegion="polite" style={styles.minimumHint}>
+          {minimumMessage(remaining)}
+        </Text>
+      )}
       <Pressable
+        disabled={locked}
+        accessibilityState={{ disabled: locked }}
+        accessibilityHint={locked ? minimumMessage(remaining) : undefined}
         accessibilityRole="button"
         accessibilityLabel={`عرض السلة، ${itemCount} منتجات، الإجمالي ${formatAmount(
           normalizedSubtotal,
@@ -238,14 +250,14 @@ export function CategoryCartDockView({
         style={({ pressed }) => [
           styles.basketButton,
           {
-            backgroundColor: accentColor,
+            backgroundColor: locked ? '#F5F5F5' : accentColor,
           },
           pressed && styles.basketButtonPressed,
         ]}
         onPress={onPress}
       >
         <Text
-          style={styles.basketTotal}
+          style={[styles.basketTotal, locked && styles.disabledText]}
           numberOfLines={1}
         >
           {formatAmount(
@@ -254,7 +266,7 @@ export function CategoryCartDockView({
           )}
         </Text>
 
-        <Text style={styles.basketButtonTitle}>
+        <Text style={[styles.basketButtonTitle, locked && styles.disabledText]}>
           عرض السلة
         </Text>
 
@@ -263,11 +275,11 @@ export function CategoryCartDockView({
             styles.basketCount,
             {
               backgroundColor:
-                accentDarkColor,
+                locked ? '#E7E7E7' : accentDarkColor,
             },
           ]}
         >
-          <Text style={styles.basketCountText}>
+          <Text style={[styles.basketCountText, locked && styles.disabledText]}>
             {itemCount}
           </Text>
         </View>
@@ -277,6 +289,11 @@ export function CategoryCartDockView({
 }
 
 const styles = StyleSheet.create({
+  minimumHint: {
+    color: '#737373', textAlign: 'center', writingDirection: 'rtl',
+    fontSize: 14, lineHeight: 21, marginBottom: 12,
+  },
+  disabledText: { color: '#A1A1A1' },
   wrapper: {
     backgroundColor: '#FFFFFF',
     borderTopColor: '#EEEEEE',
