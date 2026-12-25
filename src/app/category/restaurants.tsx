@@ -592,23 +592,20 @@ function ReorderRail({ stores, onOpen }: {
     hasHydrated: hydrated,
     hasActiveOrders: !!orders?.some(o => o.status !== 'delivered' && o.status !== 'cancelled'),
   });
-  const suggested = useMemo(() => stores.filter(store => !store.isManuallyClosed)
-    .slice(0, 10), [stores]);
-  const restaurants = recent.length ? recent : suggested;
   const scroll = useRef<ScrollView>(null);
   const { width } = useWindowDimensions();
   const size = Math.round(Math.min(width, NAVIENTY_NOW_LAYOUT.contentMaxWidth) * 0.21);
-  if (!restaurants.length) return null;
+  if (!recent.length) return null;
 
   return (
     <View style={styles.reorderSection}>
       <Text accessibilityRole="header" style={styles.reorderTitle}>
-        {recent.length ? 'اطلب من جديد' : 'جرّب مطاعم'}
+        اطلب من جديد
       </Text>
       <ScrollView horizontal ref={scroll} showsHorizontalScrollIndicator={false}
         style={styles.reorderScroll} contentContainerStyle={styles.reorderItems}
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}>
-        {restaurants.map(store => (
+        {recent.map(store => (
           <ReorderTile key={store.id + getStoreLogoUrl(store)} store={store} size={size} onOpen={onOpen} />
         ))}
       </ScrollView>
