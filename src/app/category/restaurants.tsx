@@ -34,6 +34,8 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 
+import { useAuthSession } from '../../hooks/use-auth-session';
+import { useHomeOrdersSync } from '../../hooks/use-home-orders-sync';
 import { useOrdersStore, type Order } from '../../store/orders-store';
 import RestaurantCards from '../../components/category/restaurant-cards';
 import DatabaseFirstImage from '../../components/ui/database-first-image';
@@ -576,20 +578,37 @@ function ReorderRail({ stores, onOpen }: {
   stores: StoreSummary[];
   onOpen: (store: StoreSummary) => void;
 }) {
-  const orders = useOrdersStore(state => state.orders);
-  const recent = useMemo(() => recentRestaurants(orders, stores), [orders, stores]);
+  const auth = useAuthSession();
+  const userId = auth.status === 'anonymous' || auth.status === 'signedIn'
+    ? auth.session.user.id : null;
+  const hydrated = useOrdersStore(state => state.hasHydrated);
+  const orders = useOrdersStore(state =>
+    userId && state.ownerUserId === userId ? state.orders : null,
+  );
+  const recent = useMemo(() => recentRestaurants(orders ?? [], stores), [orders, stores]);
+  // Home may have lost focus before its initial history request completed.
+  useHomeOrdersSync({
+    currentUserId: userId,
+    hasHydrated: hydrated,
+    hasActiveOrders: !!orders?.some(o => o.status !== 'delivered' && o.status !== 'cancelled'),
+  });
+  const suggested = useMemo(() => stores.filter(store => !store.isManuallyClosed)
+    .slice(0, 10), [stores]);
+  const restaurants = recent.length ? recent : suggested;
   const scroll = useRef<ScrollView>(null);
   const { width } = useWindowDimensions();
   const size = Math.round(Math.min(width, NAVIENTY_NOW_LAYOUT.contentMaxWidth) * 0.21);
-  if (!recent.length) return null;
+  if (!restaurants.length) return null;
 
   return (
     <View style={styles.reorderSection}>
-      <Text accessibilityRole="header" style={styles.reorderTitle}>اطلب من جديد</Text>
+      <Text accessibilityRole="header" style={styles.reorderTitle}>
+        {recent.length ? 'اطلب من جديد' : 'جرّب مطاعم'}
+      </Text>
       <ScrollView horizontal ref={scroll} showsHorizontalScrollIndicator={false}
         style={styles.reorderScroll} contentContainerStyle={styles.reorderItems}
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}>
-        {recent.map(store => (
+        {restaurants.map(store => (
           <ReorderTile key={store.id + getStoreLogoUrl(store)} store={store} size={size} onOpen={onOpen} />
         ))}
       </ScrollView>
