@@ -22,6 +22,7 @@ import {
   View,
 } from 'react-native';
 
+import { HomeFatalError, HomeLoadingSkeleton } from '../features/home/home-components';
 import AppLaunchBlockScreen from '../components/app-launch-block-screen';
 import AppQueryProvider from '../providers/app-query-provider';
 import { BottomActionProvider } from '../components/cart/bottom-action-provider';
@@ -84,22 +85,21 @@ const BOOTSTRAP_LOGO_ASPECT_RATIO =
  * -> waits only if startup is still resolving
  * -> fades directly into the app.
  */
-const DOT_START_DELAY_MS = 45;
+const DOT_START_DELAY_MS = 20;
 
-const DOT_DROP_DURATION_MS = 250;
+const DOT_DROP_DURATION_MS = 120;
 
-const WORDMARK_REVEAL_DURATION_MS = 320;
+const WORDMARK_REVEAL_DURATION_MS = 165;
 
-const READY_HOLD_MS = 90;
+const READY_HOLD_MS = 15;
 
-const EXIT_FADE_DURATION_MS = 190;
+const EXIT_FADE_DURATION_MS = 110;
 
 const AUTH_BOOTSTRAP_TIMEOUT_MS = 8000;
 
 const LAUNCH_GATE_TIMEOUT_MS = 10000;
 
-const DEVELOPMENT_HYDRATION_TIMEOUT_MS =
-  6000;
+const STORAGE_RETRY_AFTER_MS = 4000;
 
 const PRODUCTION_LIKE_STARTUP_DIAGNOSTICS_ENABLED =
   process.env
@@ -378,7 +378,7 @@ function AppBootstrapScreen({
     const fallbackTimer =
       setTimeout(
         finishBootstrap,
-        2500,
+        1100,
       );
 
     return () => {
@@ -538,10 +538,10 @@ function AppBootstrapScreen({
   ]);
 
   /*
-   * When BOTH:
+   * Transition to the first available UI:
    *
    * - animation is finished
-   * - startup dependencies are ready
+   * - Home skeleton, blocking notice, or usable Home
    *
    * fade the splash directly into the application.
    */
@@ -843,8 +843,8 @@ export default function RootLayout() {
   ] = useState(false);
 
   const [
-    developmentHydrationFallbackReached,
-    setDevelopmentHydrationFallbackReached,
+    storageDelayed,
+    setStorageDelayed,
   ] = useState(false);
 
   const [
@@ -1022,95 +1022,38 @@ export default function RootLayout() {
     customerHasHydrated &&
     ordersHasHydrated;
 
+  // Never write empty defaults over a slow cart or a pending order.
   useEffect(() => {
-    if (
-      !__DEV__ ||
-      PRODUCTION_LIKE_STARTUP_DIAGNOSTICS_ENABLED ||
-      appHasHydrated ||
-      developmentHydrationFallbackReached
-    ) {
-      return;
+    if (appHasHydrated || storageDelayed) return;
+    const timer = setTimeout(() => setStorageDelayed(true), STORAGE_RETRY_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [appHasHydrated, storageDelayed]);
+
+  function retryStorage() {
+    setStorageDelayed(false);
+    for (const store of [useCartStore, useCustomerStore, useOrdersStore]) {
+      if (!store.getState().hasHydrated) {
+        void Promise.resolve().then(() => store.persist.rehydrate()).catch(() => {
+          setStorageDelayed(true);
+        });
+      }
     }
-
-    const timeoutId =
-      setTimeout(() => {
-        console.warn(
-          '[Navienty] Development storage hydration timed out; continuing without blocking the UI.',
-          {
-            cartHasHydrated,
-            customerHasHydrated,
-            ordersHasHydrated,
-          },
-        );
-
-        setDevelopmentHydrationFallbackReached(
-          true,
-        );
-      }, DEVELOPMENT_HYDRATION_TIMEOUT_MS);
-
-    return () => {
-      clearTimeout(
-        timeoutId,
-      );
-    };
-  }, [
-    appHasHydrated,
-    cartHasHydrated,
-    customerHasHydrated,
-    developmentHydrationFallbackReached,
-    ordersHasHydrated,
-  ]);
-
-  const storageBootstrapFinished =
-    appHasHydrated ||
-    (
-      __DEV__ &&
-      !PRODUCTION_LIKE_STARTUP_DIAGNOSTICS_ENABLED &&
-      developmentHydrationFallbackReached
-    );
+  }
 
   const launchGateStatus =
     launchGate?.status ??
     null;
 
+  // Public data only. No navigation or customer actions until the live gate allows them.
   useEffect(() => {
-    if (
-      launchGateStatus !==
-      'allowed'
-    ) {
-      return;
-    }
-
-    /*
-     * Start Home bootstrap as soon as launch gate allows it.
-     *
-     * The request can run while the splash animation is still visible,
-     * so the animation is useful startup time rather than extra delay.
-     */
-    void getAppBootstrap().catch(
-      (error) => {
-        if (__DEV__) {
-          console.warn(
-            'Unable to prefetch Home bootstrap during startup.',
-            error,
-          );
-        }
-      },
-    );
-  }, [
-    launchGateStatus,
-  ]);
+    void getAppBootstrap().catch((error) => {
+      if (__DEV__) console.warn('Home prefetch failed', error);
+    });
+  }, []);
 
   const startupHasResolved =
-    storageBootstrapFinished &&
-    (
-      (
-        __DEV__ &&
-        !PRODUCTION_LIKE_STARTUP_DIAGNOSTICS_ENABLED
-      ) ||
-      authBootstrapFinished
-    ) &&
-    launchGate !== null;
+    launchGate !== null &&
+    (launchGateStatus !== 'allowed' || appHasHydrated);
 
   useEffect(() => {
     if (
@@ -1201,9 +1144,7 @@ export default function RootLayout() {
         rootLayoutStartedAt,
 
       {
-        blocking:
-          !__DEV__ ||
-          PRODUCTION_LIKE_STARTUP_DIAGNOSTICS_ENABLED,
+        blocking: false,
       },
     );
   }, [
@@ -1277,7 +1218,7 @@ export default function RootLayout() {
 
         launchGateStatus,
 
-        developmentHydrationFallbackReached,
+        storageDelayed,
 
         startupHasResolved,
 
@@ -1289,7 +1230,7 @@ export default function RootLayout() {
     authBootstrapFinished,
     cartHasHydrated,
     customerHasHydrated,
-    developmentHydrationFallbackReached,
+    storageDelayed,
     launchGateStatus,
     ordersHasHydrated,
     startupHasResolved,
@@ -1335,6 +1276,17 @@ export default function RootLayout() {
         }
       />
 
+      {!startupHasResolved && (
+        launchGateStatus === 'allowed' && storageDelayed ? (
+          <HomeFatalError
+            message="استرجاع بياناتك أخد وقت أطول من المعتاد. جرّب تاني."
+            onRetry={retryStorage}
+          />
+        ) : (
+          <HomeLoadingSkeleton />
+        )
+      )}
+
       {startupHasResolved &&
       appIsAllowed ? (
         <>
@@ -1342,12 +1294,12 @@ export default function RootLayout() {
             'web' && (
             <PushNotificationsBridge
               enabled={
-                !showBootstrapScreen
+                !showBootstrapScreen && authBootstrapFinished
               }
             />
           )}
 
-          <OrderRealtimeBridge />
+          {authBootstrapFinished && <OrderRealtimeBridge />}
 
           <PaymentProofRouteBridge />
 
@@ -1483,9 +1435,7 @@ export default function RootLayout() {
 
       {showBootstrapScreen ? (
         <AppBootstrapScreen
-          isReady={
-            startupHasResolved
-          }
+          isReady
           onFinished={
             finishBootstrap
           }
