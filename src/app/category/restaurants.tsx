@@ -34,6 +34,7 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 
+import { useOrdersStore, type Order } from '../../store/orders-store';
 import RestaurantCards from '../../components/category/restaurant-cards';
 import DatabaseFirstImage from '../../components/ui/database-first-image';
 import { RestaurantsScreenSkeleton } from '../../components/ui/loading-skeleton';
@@ -522,6 +523,80 @@ function restaurantSearchKey(value: string) {
     .replace(/[\s_-]+/g, '');
 }
 
+function recentRestaurants(orders: Order[], stores: StoreSummary[]) {
+  const available = new Map(stores.map(store => [store.id, store]));
+  const latest = new Map<string, number>();
+  for (const order of orders) {
+    if (order.status !== 'delivered' || !available.has(order.storeId)) continue;
+    const timestamp = Date.parse(order.deliveredAt ?? order.updatedAt ?? order.createdAt) || 0;
+    latest.set(order.storeId, Math.max(timestamp, latest.get(order.storeId) ?? 0));
+  }
+  return stores.filter(store => latest.has(store.id)).sort((a, b) =>
+    (latest.get(b.id) ?? 0) - (latest.get(a.id) ?? 0),
+  );
+}
+
+function ReorderTile({ store, size, onOpen }: {
+  store: StoreSummary;
+  size: number;
+  onOpen: (store: StoreSummary) => void;
+}) {
+  const url = getStoreLogoUrl(store);
+  const [failed, setFailed] = useState(false);
+  const offer = !!discountLabel(store) ||
+    (store.hasExplicitDeliveryFee === true && store.deliveryFee === 0);
+  const minutes = store.estimatedDeliveryMinutes ?? 0;
+  const badge = store.isManuallyClosed ? 'مغلق' : offer ? 'عروض' :
+    minutes > 0 && minutes <= 30 ? 'سريع' : '';
+
+  return (
+    <Pressable accessibilityRole="button"
+      accessibilityLabel={[store.name, badge].filter(Boolean).join('، ')}
+      onPress={() => onOpen(store)}
+      style={({ pressed }) => [styles.reorderTile, { width: size }, pressed && styles.pressed]}>
+      <View style={styles.reorderLogo}>
+        {url && !failed ? (
+          <ExpoImage source={url} contentFit="contain" style={StyleSheet.absoluteFill}
+            cachePolicy="memory-disk" onError={() => setFailed(true)} />
+        ) : (
+          <Text numberOfLines={2} style={styles.reorderFallback}>{store.name}</Text>
+        )}
+      </View>
+      {!!badge && (
+        <View style={[styles.reorderBadge, badge === 'عروض' && styles.reorderOffer]}>
+          {badge === 'سريع' && <Ionicons name="rocket" color="#696969" size={12} />}
+          <Text style={styles.reorderBadgeText}>{badge}</Text>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+function ReorderRail({ stores, onOpen }: {
+  stores: StoreSummary[];
+  onOpen: (store: StoreSummary) => void;
+}) {
+  const orders = useOrdersStore(state => state.orders);
+  const recent = useMemo(() => recentRestaurants(orders, stores), [orders, stores]);
+  const scroll = useRef<ScrollView>(null);
+  const { width } = useWindowDimensions();
+  const size = Math.round(Math.min(width, NAVIENTY_NOW_LAYOUT.contentMaxWidth) * 0.21);
+  if (!recent.length) return null;
+
+  return (
+    <View style={styles.reorderSection}>
+      <Text accessibilityRole="header" style={styles.reorderTitle}>اطلب من جديد</Text>
+      <ScrollView horizontal ref={scroll} showsHorizontalScrollIndicator={false}
+        style={styles.reorderScroll} contentContainerStyle={styles.reorderItems}
+        onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}>
+        {recent.map(store => (
+          <ReorderTile key={store.id + getStoreLogoUrl(store)} store={store} size={size} onOpen={onOpen} />
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
 function BackArrowIcon() {
   return (
     <Ionicons
@@ -940,6 +1015,14 @@ export default function RestaurantsScreen() {
     setDraftCuisineKeys([]);
   }
 
+  function openRestaurant(store: StoreSummary) {
+    if (store.isManuallyClosed) {
+      setClosedStoreNotice(store);
+      return;
+    }
+    router.push({ pathname: '/store/[id]', params: { id: store.id } });
+  }
+
   function resetAllFilters() {
     setSelectedCuisineKeys([]);
   }
@@ -1080,6 +1163,7 @@ export default function RestaurantsScreen() {
           ListHeaderComponent={
             <View style={[styles.container, !!searchKey && { display: 'none' }]}>
               <RestaurantCards areaId={savedServiceAreaId} />
+              <ReorderRail stores={stores} onOpen={openRestaurant} />
               <ScrollView
                 horizontal
                 contentContainerStyle={
@@ -1245,24 +1329,7 @@ export default function RestaurantsScreen() {
                     pressed &&
                       styles.storeRowPressed,
                   ]}
-                  onPress={() => {
-                    if (
-                      store.isManuallyClosed
-                    ) {
-                      setClosedStoreNotice(
-                        store,
-                      );
-                      return;
-                    }
-
-                    router.push({
-                      pathname:
-                        '/store/[id]',
-                      params: {
-                        id: store.id,
-                      },
-                    });
-                  }}
+                  onPress={() => openRestaurant(store)}
                 >
                   <StoreArtwork
                     priority={
@@ -2388,6 +2455,28 @@ const styles = StyleSheet.create({
       NAVIENTY_NOW_LAYOUT.contentMaxWidth,
     width: '100%',
   },
+
+  reorderSection: { marginTop: 17, marginBottom: 3 },
+  reorderTitle: {
+    color: '#202020', fontSize: 20, fontWeight: '800', textAlign: 'right',
+    writingDirection: 'rtl', marginHorizontal: 16, marginBottom: 12,
+  },
+  reorderScroll: { direction: 'ltr' },
+  reorderItems: { flexGrow: 1, flexDirection: 'row-reverse', gap: 12, paddingHorizontal: 16 },
+  reorderTile: { alignItems: 'center', paddingBottom: 6 },
+  reorderLogo: {
+    width: '100%', aspectRatio: 1, backgroundColor: '#fff', overflow: 'hidden',
+    borderWidth: 1, borderColor: '#E7E7E7', borderRadius: 16,
+    justifyContent: 'center', alignItems: 'center',
+  },
+  reorderFallback: { textAlign: 'center', paddingHorizontal: 4, fontSize: 13, fontWeight: '700' },
+  reorderBadge: {
+    position: 'absolute', bottom: 0, alignSelf: 'center', flexDirection: 'row-reverse',
+    alignItems: 'center', backgroundColor: '#F4F4F4', gap: 3,
+    borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2,
+  },
+  reorderOffer: { backgroundColor: '#E0FF35' },
+  reorderBadgeText: { color: '#222', fontSize: 12, fontWeight: '700' },
 
   cuisinesPreview: {
     backgroundColor: '#FFFFFF',
