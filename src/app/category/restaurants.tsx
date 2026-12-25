@@ -2586,7 +2586,7 @@ const styles = StyleSheet.create({
   },
 
   discountRibbon: {
-    backgroundColor: '#B71938',
+    backgroundColor: NAVIENTY_NOW_COLORS.primaryPale,
     borderBottomLeftRadius: 12,
     borderTopLeftRadius: 12,
     maxWidth: '90%',
@@ -2598,7 +2598,7 @@ const styles = StyleSheet.create({
   },
 
   discountText: {
-    color: '#FFFFFF',
+    color: NAVIENTY_NOW_COLORS.primaryDark,
     fontSize: 15,
     fontWeight: '800',
     writingDirection: 'rtl',
