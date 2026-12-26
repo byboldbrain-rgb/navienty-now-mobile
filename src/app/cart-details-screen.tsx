@@ -1,3 +1,4 @@
+import { fetchPoints, usePurchasePoints } from '../hooks/use-purchase-points';
 import { useCartMinimumHint } from '../hooks/use-cart-minimum-hint';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -13,8 +14,7 @@ import {
 } from 'react';
 import {
   ActivityIndicator,
-  Animated,
-  Easing,
+  Alert,
   Image,
   KeyboardAvoidingView,
   Modal,
@@ -36,7 +36,6 @@ import { useGlobalDeliveryFee } from '../hooks/use-global-delivery-fee';
 import Svg, {
   Circle,
   Defs,
-  G,
   Path,
   Stop,
   LinearGradient as SvgLinearGradient,
@@ -195,7 +194,6 @@ const LEGACY_PAYMENT_PROCESSING_FEE_FALLBACK = 10;
  */
 
 const SPIN_UNLOCK_SUBTOTAL_FALLBACK = 200;
-const SPIN_ANIMATION_DURATION_MS = 2600;
 
 type SpinMode =
   | 'welcome'
@@ -251,13 +249,6 @@ type SpinStatusRpcResponse = {
   mode?: string | null;
   unlock_subtotal?: number | string | null;
   has_existing_spin?: boolean | null;
-  event?: SpinRpcEvent | null;
-};
-
-type SpinClaimRpcResponse = {
-  reused?: boolean | null;
-  enabled?: boolean | null;
-  unlock_subtotal?: number | string | null;
   event?: SpinRpcEvent | null;
 };
 
@@ -566,378 +557,6 @@ function getSpinErrorMessage(
   }
 
   return 'تعذر تحميل مكافأتك حاليًا. حاول مرة أخرى.';
-}
-
-type SpinWheelGraphicProps = {
-  rewards:
-    readonly SpinRewardDefinition[];
-  rotation: Animated.Value;
-};
-
-type Point = {
-  x: number;
-  y: number;
-};
-
-function polarPoint(
-  centerX: number,
-  centerY: number,
-  radius: number,
-  angleInDegrees: number,
-): Point {
-  const angleInRadians =
-    (angleInDegrees - 90) *
-    (Math.PI / 180);
-
-  return {
-    x:
-      centerX +
-      radius * Math.cos(angleInRadians),
-    y:
-      centerY +
-      radius * Math.sin(angleInRadians),
-  };
-}
-
-function describeWheelSector(
-  centerX: number,
-  centerY: number,
-  radius: number,
-  startAngle: number,
-  endAngle: number,
-) {
-  const start = polarPoint(
-    centerX,
-    centerY,
-    radius,
-    endAngle,
-  );
-  const end = polarPoint(
-    centerX,
-    centerY,
-    radius,
-    startAngle,
-  );
-
-  const largeArcFlag =
-    endAngle - startAngle <= 180
-      ? '0'
-      : '1';
-
-  return [
-    `M ${centerX} ${centerY}`,
-    `L ${start.x} ${start.y}`,
-    `A ${radius} ${radius} 0 ${largeArcFlag} 0 ${end.x} ${end.y}`,
-    'Z',
-  ].join(' ');
-}
-
-const PREMIUM_WHEEL_SIZE = 220;
-const PREMIUM_WHEEL_CENTER =
-  PREMIUM_WHEEL_SIZE / 2;
-const PREMIUM_WHEEL_RADIUS = 102;
-const PREMIUM_WHEEL_LABEL_RADIUS = 72;
-
-const PREMIUM_WHEEL_FILLS = [
-  'url(#brandSegment)',
-  'url(#softSegment)',
-  'url(#deepSegment)',
-  'url(#mintSegment)',
-  'url(#brandSegment)',
-  'url(#softSegment)',
-  'url(#deepSegment)',
-  'url(#mintSegment)',
-] as const;
-
-function SpinWheelGraphic({
-  rewards,
-  rotation,
-}: SpinWheelGraphicProps) {
-  const wheelRotation =
-    rotation.interpolate({
-      inputRange: [0, 20],
-      outputRange: [
-        '0deg',
-        '7200deg',
-      ],
-    });
-
-  const sectorAngle =
-    360 / rewards.length;
-
-  return (
-    <View style={styles.spinWheelStage}>
-      <View style={styles.spinWheelHaloOuter} />
-      <View style={styles.spinWheelHaloInner} />
-
-      <View style={styles.spinWheelPointerWrap}>
-        <View style={styles.spinWheelPointerCap}>
-          <View style={styles.spinWheelPointerDot} />
-        </View>
-        <View style={styles.spinWheelPointerTip} />
-      </View>
-
-      <Animated.View
-        style={[
-          styles.spinWheelAssembly,
-          {
-            transform: [
-              {
-                rotate: wheelRotation,
-              },
-            ],
-          },
-        ]}
-      >
-        <View style={styles.spinWheelOuterRim}>
-          <View style={styles.spinWheelRimHighlight} />
-
-          <Svg
-            width={PREMIUM_WHEEL_SIZE}
-            height={PREMIUM_WHEEL_SIZE}
-            viewBox={`0 0 ${PREMIUM_WHEEL_SIZE} ${PREMIUM_WHEEL_SIZE}`}
-            style={styles.spinWheelSvg}
-          >
-            <Defs>
-              <SvgLinearGradient
-                id="brandSegment"
-                x1="0"
-                y1="0"
-                x2="1"
-                y2="1"
-              >
-                <Stop
-                  offset="0"
-                  stopColor="#20CB6B"
-                />
-                <Stop
-                  offset="1"
-                  stopColor="#00A94B"
-                />
-              </SvgLinearGradient>
-
-              <SvgLinearGradient
-                id="deepSegment"
-                x1="0"
-                y1="0"
-                x2="1"
-                y2="1"
-              >
-                <Stop
-                  offset="0"
-                  stopColor="#0A7242"
-                />
-                <Stop
-                  offset="1"
-                  stopColor="#05472C"
-                />
-              </SvgLinearGradient>
-
-              <SvgLinearGradient
-                id="softSegment"
-                x1="0"
-                y1="0"
-                x2="1"
-                y2="1"
-              >
-                <Stop
-                  offset="0"
-                  stopColor="#FFFFFF"
-                />
-                <Stop
-                  offset="1"
-                  stopColor="#ECF9F1"
-                />
-              </SvgLinearGradient>
-
-              <SvgLinearGradient
-                id="mintSegment"
-                x1="0"
-                y1="0"
-                x2="1"
-                y2="1"
-              >
-                <Stop
-                  offset="0"
-                  stopColor="#E0F8EA"
-                />
-                <Stop
-                  offset="1"
-                  stopColor="#BCECCF"
-                />
-              </SvgLinearGradient>
-            </Defs>
-
-            <G>
-              {rewards.map(
-                (reward, index) => {
-                  const centerAngle =
-                    index * sectorAngle;
-                  const startAngle =
-                    centerAngle -
-                    sectorAngle / 2;
-                  const endAngle =
-                    centerAngle +
-                    sectorAngle / 2;
-
-                  return (
-                    <Path
-                      key={reward.id}
-                      d={describeWheelSector(
-                        PREMIUM_WHEEL_CENTER,
-                        PREMIUM_WHEEL_CENTER,
-                        PREMIUM_WHEEL_RADIUS,
-                        startAngle,
-                        endAngle,
-                      )}
-                      fill={
-                        PREMIUM_WHEEL_FILLS[
-                          index %
-                            PREMIUM_WHEEL_FILLS.length
-                        ]
-                      }
-                      stroke="rgba(255,255,255,0.72)"
-                      strokeWidth={1.4}
-                    />
-                  );
-                },
-              )}
-            </G>
-
-            <Circle
-              cx={PREMIUM_WHEEL_CENTER}
-              cy={PREMIUM_WHEEL_CENTER}
-              r={110}
-              fill="none"
-              stroke="rgba(255,255,255,0.7)"
-              strokeWidth={1}
-            />
-
-            <Circle
-              cx={PREMIUM_WHEEL_CENTER}
-              cy={PREMIUM_WHEEL_CENTER}
-              r={106}
-              fill="none"
-              stroke="rgba(255,255,255,0.33)"
-              strokeWidth={1.2}
-              strokeDasharray="2 9"
-            />
-
-            <Circle
-              cx={PREMIUM_WHEEL_CENTER}
-              cy={PREMIUM_WHEEL_CENTER}
-              r={48}
-              fill="rgba(255,255,255,0.20)"
-              stroke="rgba(255,255,255,0.56)"
-              strokeWidth={1.2}
-            />
-          </Svg>
-
-          {rewards.map(
-            (reward, index) => {
-              const angle =
-                -90 +
-                index * sectorAngle;
-              const angleInRadians =
-                angle *
-                (Math.PI / 180);
-
-              const labelWidth = 52;
-              const labelHeight = 30;
-
-              const left =
-                PREMIUM_WHEEL_CENTER +
-                PREMIUM_WHEEL_LABEL_RADIUS *
-                  Math.cos(
-                    angleInRadians,
-                  ) -
-                labelWidth / 2;
-
-              const top =
-                PREMIUM_WHEEL_CENTER +
-                PREMIUM_WHEEL_LABEL_RADIUS *
-                  Math.sin(
-                    angleInRadians,
-                  ) -
-                labelHeight / 2;
-
-              const labelParts =
-                reward.wheelLabel.split(
-                  '\n',
-                );
-
-              const lightText =
-                index === 0 ||
-                index === 2 ||
-                index === 4 ||
-                index === 6;
-
-              return (
-                <View
-                  key={`${reward.id}-label`}
-                  pointerEvents="none"
-                  style={[
-                    styles.spinWheelLabel,
-                    {
-                      left,
-                      top,
-                      width: labelWidth,
-                      height: labelHeight,
-                      transform: [
-                        {
-                          rotate: `${index * sectorAngle}deg`,
-                        },
-                      ],
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.spinWheelLabelMain,
-                      lightText
-                        ? styles.spinWheelLabelLight
-                        : styles.spinWheelLabelDark,
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {labelParts[0]}
-                  </Text>
-
-                  {labelParts[1] ? (
-                    <Text
-                      style={[
-                        styles.spinWheelLabelSub,
-                        lightText
-                          ? styles.spinWheelLabelLightMuted
-                          : styles.spinWheelLabelDarkMuted,
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {labelParts[1]}
-                    </Text>
-                  ) : null}
-                </View>
-              );
-            },
-          )}
-        </View>
-      </Animated.View>
-
-      <View style={styles.spinWheelCenterShadow}>
-        <View style={styles.spinWheelCenterOuter}>
-          <View style={styles.spinWheelCenterInner}>
-            <View style={styles.spinWheelCenterShine} />
-
-            <Text
-              style={styles.spinWheelCenterText}
-            >
-              لف
-            </Text>
-          </View>
-        </View>
-      </View>
-    </View>
-  );
 }
 
 /**
@@ -1444,28 +1063,11 @@ function StoreCartScreen() {
   ] = useState(false);
 
   const [
-    spinModalVisible,
-    setSpinModalVisible,
-  ] = useState(false);
-
-  const [
-    spinModalPhase,
-    setSpinModalPhase,
-  ] = useState<
-    'ready' | 'spinning' | 'result'
-  >('ready');
-
-  const [
     spinSession,
     setSpinSession,
   ] = useState<ServerSpinSession | null>(
     null,
   );
-
-  const [
-    spinMode,
-    setSpinMode,
-  ] = useState<SpinMode>('welcome');
 
   const [
     spinUnlockSubtotal,
@@ -1478,20 +1080,6 @@ function StoreCartScreen() {
     isSpinStatusLoading,
     setIsSpinStatusLoading,
   ] = useState(false);
-
-  const [
-    isClaimingSpin,
-    setIsClaimingSpin,
-  ] = useState(false);
-
-  const [
-    spinError,
-    setSpinError,
-  ] = useState<string | null>(null);
-
-  const spinRotation = useRef(
-    new Animated.Value(0),
-  ).current;
 
   const storeName =
     currentCart?.storeName ?? null;
@@ -1556,15 +1144,11 @@ function StoreCartScreen() {
     async function loadSpinStatus() {
       if (!storeId) {
         setSpinSession(null);
-        setSpinMode('welcome');
         setSpinUnlockSubtotal(
           SPIN_UNLOCK_SUBTOTAL_FALLBACK,
         );
         setSpinError(null);
         setIsSpinStatusLoading(false);
-        setSpinModalVisible(false);
-        setSpinModalPhase('ready');
-        spinRotation.setValue(0);
         return;
       }
 
@@ -1593,14 +1177,11 @@ function StoreCartScreen() {
         const response =
           (data ?? {}) as
             SpinStatusRpcResponse;
-        const nextMode =
-          normalizeSpinMode(response.mode);
         const nextSession =
           createServerSpinSession(
             response.event,
           );
 
-        setSpinMode(nextMode);
         setSpinUnlockSubtotal(
           Math.max(
             numericOrFallback(
@@ -1611,13 +1192,6 @@ function StoreCartScreen() {
           ),
         );
         setSpinSession(nextSession);
-        setSpinModalVisible(false);
-        setSpinModalPhase(
-          nextSession
-            ? 'result'
-            : 'ready',
-        );
-        spinRotation.setValue(0);
       } catch (error) {
         if (cancelled) {
           return;
@@ -1644,7 +1218,6 @@ function StoreCartScreen() {
       cancelled = true;
     };
   }, [
-    spinRotation,
     storeId,
   ]);
 
@@ -1652,6 +1225,16 @@ function StoreCartScreen() {
     () => getCartSubtotal(items),
     [items],
   );
+  const points = usePurchasePoints(!!storeId);
+  const exchangeLock = useRef(false);
+  const anchorSubtotal = getCartSubtotal(
+    Object.values(physicalCarts).find(group => group.storeId === storeId)?.items ?? [],
+  );
+  const saved = points.account?.coupons ?? [];
+  const savedDiscount = saved.find(c => c.amount <= anchorSubtotal);
+  const pounds = Math.min(Math.floor((points.account?.points ?? 0) / 40), Math.floor(anchorSubtotal));
+  const appliedPoints = !!appliedVoucher && /^NP[A-F0-9]{14}$/.test(appliedVoucher.code);
+
 
   const minimumHint = useCartMinimumHint();
 
@@ -1732,39 +1315,8 @@ function StoreCartScreen() {
       0,
     );
 
-  const inferredSpinMode: SpinMode =
-    spinSession?.mode ?? spinMode;
-
   const spinReward =
     spinSession?.reward ?? null;
-
-  const spinRemainingToUnlock =
-    Math.max(
-      spinUnlockSubtotal -
-        Number(subtotal ?? 0),
-      0,
-    );
-
-  const spinProgress =
-    spinUnlockSubtotal > 0
-      ? Math.min(
-          Math.max(
-            Number(subtotal ?? 0) /
-              spinUnlockSubtotal,
-            0,
-          ),
-          1,
-        )
-      : 1;
-
-  const spinEligible =
-    !isSpinStatusLoading &&
-    (
-      inferredSpinMode === 'welcome'
-        ? items.length > 0
-        : Number(subtotal ?? 0) >=
-          spinUnlockSubtotal
-    );
 
   // An activated future Spin reward is valid for the customer's next
   // eligible order at ANY store; only immediate/pending rewards are scoped.
@@ -1855,18 +1407,6 @@ function StoreCartScreen() {
 
   const spinProcessingFeeDiscount =
     !spinRewardPaused &&
-    spinReward?.type ===
-      'processing_fee_waiver'
-      ? Math.min(
-          Math.max(
-            Number(spinReward.value ?? 0),
-            0,
-          ),
-          paymentProcessingFee,
-        )
-      : 0;
-
-  const spinProcessingFeeRewardDisplayValue =
     spinReward?.type ===
       'processing_fee_waiver'
       ? Math.min(
@@ -1969,7 +1509,7 @@ function StoreCartScreen() {
       Math.abs(
         appliedVoucher
           .subtotalBeforeDiscount -
-          subtotal,
+          (appliedPoints ? anchorSubtotal : subtotal),
       ) > 0.009;
 
     const deliverySnapshot =
@@ -1997,14 +1537,14 @@ function StoreCartScreen() {
     );
 
     setVoucherError(
-      'تغيّرت السلة. أرسل رمز القسيمة مرة أخرى.',
+      appliedPoints ? 'تغيّرت السلة. تقدر تستخدم الخصم المحفوظ تاني.' : 'تغيّرت السلة. أرسل رمز القسيمة مرة أخرى.',
     );
   }, [
     appliedVoucher,
     deliveryFee,
     setStoreVoucher,
     storeId,
-    subtotal,
+    subtotal, anchorSubtotal, appliedPoints,
   ]);
 
   /* ============================================================
@@ -2204,9 +1744,9 @@ function StoreCartScreen() {
     setVoucherError(null);
   }
 
-  async function applyCartVoucher() {
+  async function applyCartVoucher(savedCode?: string, exchange = 0) {
     if (
-      isApplyingVoucher ||
+      exchangeLock.current || isApplyingVoucher ||
       !storeId
     ) {
       return;
@@ -2221,13 +1761,13 @@ function StoreCartScreen() {
       return;
     }
 
-    const normalizedCode =
-      voucherCode
+    let normalizedCode =
+      (savedCode ?? voucherCode)
         .trim()
         .toUpperCase();
 
     if (
-      normalizedCode.length < 3
+      !exchange && normalizedCode.length < 3
     ) {
       setVoucherError(
         'اكتب رمز القسيمة أولًا.',
@@ -2239,18 +1779,25 @@ function StoreCartScreen() {
       return;
     }
 
+    exchangeLock.current = true;
     try {
       setIsApplyingVoucher(true);
       setVoucherError(null);
 
       await ensureAppSession();
-
+      if (exchange) {
+        const updated = await fetchPoints(exchange);
+        const issued = updated.coupons.find(c => c.amount === exchange && !saved.some(old => old.code === c.code));
+        if (!issued) throw new Error('راجع الخصم المحفوظ في السلة قبل المحاولة مرة تانية');
+        normalizedCode = issued.code;
+      }
+      const fromPoints = /^NP[A-F0-9]{14}$/.test(normalizedCode);
       const quote =
         await validateVoucher({
           code:
             normalizedCode,
           storeId,
-          subtotal,
+          subtotal: fromPoints ? anchorSubtotal : subtotal,
           deliveryFee,
           customerPhone:
             normalizedPhone ||
@@ -2277,382 +1824,10 @@ function StoreCartScreen() {
           : 'تعذر تطبيق رمز القسيمة.',
       );
     } finally {
+      if (exchange || savedCode) points.refresh();
+      exchangeLock.current = false;
       setIsApplyingVoucher(false);
     }
-  }
-
-  function openSpinModal() {
-    if (isSpinStatusLoading) {
-      return;
-    }
-
-    if (spinSession) {
-      setSpinModalPhase('result');
-      setSpinModalVisible(true);
-      return;
-    }
-
-    if (!spinEligible) {
-      return;
-    }
-
-    setSpinError(null);
-    spinRotation.setValue(0);
-    setSpinModalPhase('ready');
-    setSpinModalVisible(true);
-  }
-
-  function closeSpinModal() {
-    if (
-      spinModalPhase === 'spinning'
-    ) {
-      return;
-    }
-
-    setSpinModalVisible(false);
-  }
-
-  async function handleSpin() {
-    if (
-      !storeId ||
-      spinSession ||
-      !spinEligible ||
-      spinModalPhase === 'spinning' ||
-      isClaimingSpin
-    ) {
-      return;
-    }
-
-    try {
-      setIsClaimingSpin(true);
-      setSpinError(null);
-
-      await ensureAppSession();
-
-      const spinItems = items.map(
-        (item) => ({
-          product_id: item.id,
-          variant_id:
-            item.variantId ?? null,
-          quantity: item.quantity,
-          ...(isPrintJobCartItem(item)
-            ? {
-                print_job:
-                  toPrintJobRpcPayload(
-                    item.printJob,
-                  ),
-              }
-            : {}),
-        }),
-      );
-
-      const { data, error } =
-        await supabase.rpc(
-          'claim_cart_spin_reward_v2',
-          {
-            p_store_id: storeId,
-            p_items: spinItems,
-            p_has_active_voucher:
-              !!appliedVoucher,
-          },
-        );
-
-      if (error) {
-        throw error;
-      }
-
-      const response =
-        (data ?? {}) as
-          SpinClaimRpcResponse;
-      const nextSession =
-        createServerSpinSession(
-          response.event,
-        );
-
-      if (!nextSession) {
-        throw new Error(
-          'spin_result_missing',
-        );
-      }
-
-      setSpinMode(nextSession.mode);
-      setSpinUnlockSubtotal(
-        Math.max(
-          numericOrFallback(
-            response.unlock_subtotal,
-            spinUnlockSubtotal,
-          ),
-          0,
-        ),
-      );
-      setSpinSession(nextSession);
-
-      if (response.reused) {
-        spinRotation.setValue(0);
-        setSpinModalPhase('result');
-        return;
-      }
-
-      const fullRewardSet =
-        getSpinRewards(
-          nextSession.mode,
-        );
-      const normalizedIndex =
-        Math.min(
-          Math.max(
-            nextSession.wheelIndex,
-            0,
-          ),
-          fullRewardSet.length - 1,
-        );
-      const finalSectorOffset =
-        (
-          fullRewardSet.length -
-          normalizedIndex
-        ) %
-        fullRewardSet.length;
-      const targetTurns =
-        6 +
-        finalSectorOffset /
-          fullRewardSet.length;
-
-      spinRotation.setValue(0);
-      setSpinModalPhase('spinning');
-
-      Animated.timing(
-        spinRotation,
-        {
-          toValue: targetTurns,
-          duration:
-            SPIN_ANIMATION_DURATION_MS,
-          easing: Easing.out(
-            Easing.cubic,
-          ),
-          useNativeDriver: true,
-        },
-      ).start(({ finished }) => {
-        if (!finished) {
-          return;
-        }
-
-        setTimeout(() => {
-          setSpinModalPhase(
-            'result',
-          );
-        }, 220);
-      });
-    } catch (error) {
-      console.warn(
-        'Unable to claim spin reward.',
-        error,
-      );
-      setSpinModalPhase('ready');
-      setSpinError(
-        getSpinErrorMessage(error),
-      );
-    } finally {
-      setIsClaimingSpin(false);
-    }
-  }
-
-  function getSpinCardTitle() {
-    if (!spinSession) {
-      if (
-        inferredSpinMode ===
-        'welcome'
-      ) {
-        return 'مكافأة أول طلب';
-      }
-
-      if (spinEligible) {
-        return 'مكافأتك جاهزة';
-      }
-
-      return 'افتح مكافأتك';
-    }
-
-    if (spinRewardPaused) {
-      return 'مكافأتك محفوظة';
-    }
-
-    if (
-      spinReward?.type ===
-      'next_order_discount'
-    ) {
-      return `${spinReward.value}ج للطلب الجاي`;
-    }
-
-    if (
-      spinReward?.type ===
-      'processing_fee_waiver'
-    ) {
-      return 'الرسوم علينا';
-    }
-
-    return `كسبت ${spinReward?.value ?? 0}ج`;
-  }
-
-  function getSpinCardDescription() {
-    if (!spinSession) {
-      if (
-        inferredSpinMode ===
-        'welcome'
-      ) {
-        return 'لف العجلة وخد مكافأتك';
-      }
-
-      if (spinEligible) {
-        return `وصلت ${Math.ceil(spinUnlockSubtotal)}ج — مكافأتك مستنياك`;
-      }
-
-      return `باقي ${Math.ceil(
-        spinRemainingToUnlock,
-      )}ج وتفتح مكافأتك`;
-    }
-
-    if (spinRewardDifferentStore) {
-      return 'المكافأة محفوظة في السلة اللي لفيت منها';
-    }
-
-    if (spinRewardPaused) {
-      return `رجّع السلة لـ${Math.ceil(
-        spinUnlockSubtotal,
-      )}ج أو أكتر علشان المكافأة تتفعل`;
-    }
-
-    if (
-      spinReward?.type ===
-      'next_order_discount'
-    ) {
-      if (spinRewardExpired) {
-        return 'انتهت صلاحية مكافأة الطلب الجاي';
-      }
-
-      if (spinIsRedeemableNextOrder) {
-        return `اتخصم ${formatSummaryAmount(
-          spinSubtotalDiscount,
-        )}ج من الطلب الحالي`;
-      }
-
-      if (
-        spinSession?.rewardStatus ===
-          'available' &&
-        !nextOrderMinimumReached
-      ) {
-        return `زوّد المنتجات لـ${Math.ceil(
-          nextOrderMinimum,
-        )}ج أو أكتر علشان تستخدم المكافأة`;
-      }
-
-      return `محفوظة للطلب الجاي عند طلب ${
-        spinReward.minimumNextOrder ??
-        0
-      }ج أو أكتر`;
-    }
-
-    if (
-      spinReward?.type ===
-      'processing_fee_waiver'
-    ) {
-      return 'خصمنا رسوم السحب من طلبك';
-    }
-
-    return `اتخصم ${formatSummaryAmount(
-      spinSubtotalDiscount,
-    )}ج من إجمالي طلبك`;
-  }
-
-  function getSpinResultTitle() {
-    if (
-      spinReward?.type ===
-      'next_order_discount'
-    ) {
-      return 'مكافأة للطلب الجاي';
-    }
-
-    if (
-      spinReward?.type ===
-      'processing_fee_waiver'
-    ) {
-      return 'الرسوم علينا';
-    }
-
-    return 'مبروك';
-  }
-
-  function getSpinResultHero() {
-    if (!spinReward) {
-      return '';
-    }
-
-    if (
-      spinReward.type ===
-      'processing_fee_waiver'
-    ) {
-      return `${formatSummaryAmount(
-        spinProcessingFeeRewardDisplayValue,
-      )}ج`;
-    }
-
-    return `${spinReward.value}ج`;
-  }
-
-  function getSpinResultSubtitle() {
-    if (!spinReward) {
-      return '';
-    }
-
-    if (
-      spinReward.type ===
-      'next_order_discount'
-    ) {
-      if (spinRewardExpired) {
-        return 'انتهت صلاحية المكافأة';
-      }
-
-      if (spinIsRedeemableNextOrder) {
-        return `تم خصم ${formatSummaryAmount(
-          spinSubtotalDiscount,
-        )}ج من إجمالي طلبك`;
-      }
-
-      if (
-        spinSession?.rewardStatus ===
-          'available' &&
-        !nextOrderMinimumReached
-      ) {
-        return `المكافأة متاحة — وصل السلة لـ${Math.ceil(
-          nextOrderMinimum,
-        )}ج أو أكتر`;
-      }
-
-      return 'محفوظة للطلب الجاي — هتتفعل بعد إتمام الطلب الحالي';
-    }
-
-    if (
-      spinReward.type ===
-      'processing_fee_waiver'
-    ) {
-      return spinRewardPaused
-        ? `مكافأتك محفوظة لحد ما ترجع السلة لـ${Math.ceil(
-            spinUnlockSubtotal,
-          )}ج`
-        : `تم خصم ${formatSummaryAmount(
-            spinProcessingFeeDiscount,
-          )}ج من إجمالي طلبك كرسوم خدمة`;
-    }
-
-    if (spinRewardDifferentStore) {
-      return 'المكافأة محفوظة في السلة اللي لفيت منها';
-    }
-
-    return spinRewardPaused
-      ? `مكافأتك محفوظة لحد ما ترجع السلة لـ${Math.ceil(
-          spinUnlockSubtotal,
-        )}ج`
-      : `تم خصم ${formatSummaryAmount(
-          spinSubtotalDiscount,
-        )}ج من إجمالي طلبك`;
   }
 
   function markImageAsFailed(
@@ -2868,7 +2043,7 @@ function StoreCartScreen() {
   }
 
   function handleCheckout() {
-    if (!!minimumHint) return;
+    if (minimumHint || exchangeLock.current) return;
     if (!storeId) {
       return;
     }
@@ -3528,228 +2703,41 @@ function StoreCartScreen() {
           )}
         </View>
 
-        {/* SPIN REWARD */}
-
-        <View
-          style={styles.spinSection}
-        >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              spinSession
-                ? 'عرض مكافأة Spin'
-                : spinEligible
-                  ? 'فتح مكافأتك'
-                  : 'مكافأة Spin غير متاحة بعد'
-            }
-            disabled={
-              !spinSession &&
-              !spinEligible
-            }
-            style={({ pressed }) => [
-              styles.spinCard,
-              !spinSession &&
-                spinEligible &&
-                styles.spinCardReady,
-              spinSession &&
-                styles.spinCardRewarded,
-              spinRewardPaused &&
-                styles.spinCardPaused,
-              pressed &&
-                styles.spinCardPressed,
-            ]}
-            onPress={openSpinModal}
-          >
-            {!spinSession &&
-            inferredSpinMode ===
-              'standard' &&
-            !spinEligible ? (
-              <View
-                style={styles.spinLockedCardBody}
-              >
-
-
-                <Text
-                  style={styles.spinLockedTitle}
-                >
-                 كمل تسوق واكسب
-                </Text>
-
-                <View
-                  style={styles.spinLockedAmountRow}
-                >
-                  <Text
-                    style={styles.spinLockedCurrentValue}
-                  >
-                    {Math.floor(subtotal)}
-                  </Text>
-
-                  <Text
-                    style={styles.spinLockedGoalText}
-                  >
-                    من 200 ج
-                  </Text>
-                </View>
-
-                <View
-                  style={styles.spinProgressArea}
-                >
-                  <View
-                    style={styles.spinProgressTrack}
-                  >
-                    <View
-                      style={[
-                        styles.spinProgressFill,
-                        {
-                          width:
-                            `${spinProgress * 100}%` as `${number}%`,
-                        },
-                      ]}
-                    />
-                  </View>
-                </View>
-
-                <View
-                  style={styles.spinLockedRemainingRow}
-                >
-                  <Text
-                    style={styles.spinLockedRemainingNumber}
-                  >
-                    {Math.ceil(
-                      spinRemainingToUnlock,
-                    )} ج
-                  </Text>
-
-                  <Text
-                    style={styles.spinLockedRemainingLabel}
-                  >
-                    باقي
-                  </Text>
-                </View>
-
-
-
-
-
-                <View
-                  style={styles.spinLockedCornerGlow}
-                />
-              </View>
-            ) : !spinSession ? (
-              <View
-                style={styles.spinCardReadyBody}
-              >
-                <View
-                  style={styles.spinCardReadyGlowOne}
-                />
-                <View
-                  style={styles.spinCardReadyGlowTwo}
-                />
-
-
-
-                <Text
-                  style={styles.spinCardReadyTitle}
-                >
-                  مكافأتك جاهزة
-                </Text>
-
-                <Text
-                  style={styles.spinCardReadySubtitle}
-                >
-                  لفة واحدة. مكافأة مضمونة.
-                </Text>
-
-                <View
-                  style={styles.spinCardReadyFooter}
-                >
-                  <Text
-                    style={styles.spinCardReadyFooterText}
-                  >
-                    لف العجلة واكسب
-                  </Text>
-
-
-                </View>
-              </View>
-            ) : (
-              <View
-                style={styles.spinRewardCardBody}
-              >
-                <View
-                  style={styles.spinRewardCardHeaderRow}
-                >
-                  <View
-                    style={styles.spinRewardCardBadge}
-                  >
-                    <Ionicons
-                      name={
-                        spinRewardPaused
-                          ? 'time-outline'
-                          : 'checkmark'
-                      }
-                      size={12}
-                      color={
-                        spinRewardPaused
-                          ? '#8A6519'
-                          : '#5CB66A'
-                      }
-                    />
-                  </View>
-
-                  <Text
-                    style={styles.spinRewardCardHeaderText}
-                  >
-                    {spinRewardPaused
-                      ? 'مكافأتك محفوظة'
-                      : spinReward?.type ===
-                        'next_order_discount'
-                        ? 'تم حفظ مكافأتك'
-                        : 'تم تطبيق مكافأتك'}
-                  </Text>
-                </View>
-
-                <Text
-                  style={styles.spinRewardCardValue}
-                >
-                  {spinReward?.type ===
-                  'processing_fee_waiver'
-                    ? formatSummaryAmount(
-                        spinProcessingFeeRewardDisplayValue,
-                      )
-                    : String(
-                        spinReward?.value ??
-                          0,
-                      )}
-                </Text>
-
-                <Text
-                  style={styles.spinRewardCardCurrency}
-                >
-                  {spinReward?.type ===
-                  'next_order_discount'
-                    ? 'ج للطلب الجاي'
-                    : 'جنيه'}
-                </Text>
-
-                <Text
-                  style={styles.spinRewardCardSubtitle}
-                >
-                  {getSpinCardDescription()}
-                </Text>
-              </View>
-            )}
-
-            {spinError ? (
-              <Text
-                style={styles.spinInlineErrorText}
-              >
-                {spinError}
-              </Text>
-            ) : null}
+        {points.failed ? (
+          <Pressable onPress={points.refresh} style={styles.pointsRow}>
+            <Text>تعذّر عرض النقاط • اضغط للتحديث</Text>
           </Pressable>
-        </View>
-
+        ) : points.account ? (
+          <Pressable accessibilityRole="button" style={styles.pointsRow}
+            disabled={isApplyingVoucher || isSpinStatusLoading || !!spinError || hasActiveCurrentOrderSpinReward ||
+              (!!appliedVoucher && !appliedPoints) || (!appliedPoints && !savedDiscount && pounds < 1)}
+            onPress={() => {
+              if (appliedPoints) return removeAppliedVoucher();
+              if (savedDiscount) return void applyCartVoucher(savedDiscount.code);
+              Alert.alert('استخدام النقاط', 'تحويل ' + pounds * 40 + ' نقطة لخصم ' + pounds +
+                ' ج.م؟ لو شلت الخصم أو خرجت من السلة، هيفضل محفوظ للطلب الجاي.', [
+                { text: 'إلغاء', style: 'cancel' },
+                { text: 'استخدم النقاط', onPress: () => void applyCartVoucher(undefined, pounds) },
+              ]);
+            }}>
+            <Image style={{ width: 40, height: 40 }} source={require('../assets/images/navienty-gold-coin.webp')} />
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={{ textAlign: 'right', fontWeight: '700' }}>استخدم نقاطك • {points.account.points.toLocaleString('en-US')} نقطة</Text>
+              <Text style={{ textAlign: 'right', color: '#146443', fontSize: 13 }}>
+                {isApplyingVoucher || isSpinStatusLoading ? 'جاري التحقق…'
+                  : spinError ? 'تعذّر التحقق من المكافآت' : hasActiveCurrentOrderSpinReward || (appliedVoucher && !appliedPoints) ? 'غير متاح مع خصم آخر'
+                  : appliedPoints ? 'تم خصم ' + voucherDiscount + ' ج.م • إزالة'
+                  : savedDiscount ? 'طبّق خصمك المحفوظ بقيمة ' + savedDiscount.amount + ' ج.م'
+                  : pounds > 0 ? 'خصم ' + pounds + ' ج.م مقابل ' + pounds * 40 + ' نقطة'
+                  : 'كل ٤٠ نقطة بجنيه على المنتجات'}
+              </Text>
+              {!appliedPoints && !savedDiscount && saved.length > 0 && (
+                <Text style={{ textAlign: 'right' }}>خصم محفوظ من {Math.min(...saved.map(c => c.amount))} ج.م يحتاج منتجات بنفس القيمة من متجر واحد</Text>
+              )}
+            </View>
+            <Ionicons name={appliedPoints ? 'checkmark-circle' : 'ellipse-outline'} size={22} color="#00894B" />
+          </Pressable>
+        ) : null}
 
         {/* RECOMMENDATIONS */}
 
@@ -4499,7 +3487,7 @@ function StoreCartScreen() {
               pressed &&
                 styles.bottomButtonPressed,
             ]}
-            disabled={!!minimumHint}
+            disabled={!!minimumHint || isApplyingVoucher}
             onPress={handleCheckout}
           >
             <Text
@@ -4510,445 +3498,6 @@ function StoreCartScreen() {
           </Pressable>
         </View>
       </View>
-
-      {/* SPIN REWARD BOTTOM SHEET */}
-
-      <Modal
-        visible={spinModalVisible}
-        transparent
-        animationType="fade"
-        statusBarTranslucent
-        onRequestClose={closeSpinModal}
-      >
-        <View
-          style={styles.spinModalRoot}
-        >
-          <Pressable
-            style={styles.spinModalBackdrop}
-            disabled={
-              spinModalPhase ===
-              'spinning'
-            }
-            onPress={closeSpinModal}
-          />
-
-          <View
-            style={[
-              styles.spinSheet,
-              styles.spinSheetDark,
-            ]}
-          >
-            <View
-              style={styles.spinSheetHandle}
-            />
-
-            {spinModalPhase !==
-            'spinning' ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="إغلاق"
-                hitSlop={10}
-                style={({ pressed }) => [
-                  styles.spinSheetClose,
-                  styles.spinSheetCloseDark,
-                  pressed &&
-                    styles.spinSheetClosePressed,
-                ]}
-                onPress={closeSpinModal}
-              >
-                <Ionicons
-                  name="close"
-                  size={19}
-                  color="#F5F8F6"
-                />
-              </Pressable>
-            ) : null}
-
-            {spinModalPhase ===
-            'result' &&
-            spinReward ? (
-              <View
-                style={
-                  styles.spinResultContent
-                }
-              >
-                <View
-                  style={
-                    styles.spinResultGlowTop
-                  }
-                />
-                <View
-                  style={
-                    styles.spinResultGlowCenter
-                  }
-                />
-                <View
-                  style={
-                    styles.spinResultConfettiOne
-                  }
-                />
-                <View
-                  style={
-                    styles.spinResultConfettiTwo
-                  }
-                />
-                <View
-                  style={
-                    styles.spinResultConfettiThree
-                  }
-                />
-                <View
-                  style={
-                    styles.spinResultConfettiFour
-                  }
-                />
-                <View
-                  style={
-                    styles.spinResultConfettiFive
-                  }
-                />
-                <View
-                  style={
-                    styles.spinResultConfettiSix
-                  }
-                />
-
-                <View
-                  style={
-                    styles.spinResultStatusBadge
-                  }
-                >
-                  <View
-                    style={
-                      styles.spinResultStatusIcon
-                    }
-                  >
-                    <Ionicons
-                      name={
-                        spinReward?.type ===
-                          'next_order_discount'
-                          ? 'gift-outline'
-                          : 'checkmark'
-                      }
-                      size={16}
-                      color="#FFFFFF"
-                    />
-                  </View>
-
-                  <Text
-                    style={
-                      styles.spinResultStatusText
-                    }
-                  >
-                    {spinReward?.type ===
-                    'next_order_discount'
-                      ? 'تم حفظ مكافأتك'
-                      : 'تم تطبيق مكافأتك'}
-                  </Text>
-                </View>
-
-                <Text
-                  style={
-                    styles.spinResultMassiveValue
-                  }
-                >
-                  {spinReward.type ===
-                  'processing_fee_waiver'
-                    ? '10'
-                    : String(
-                        spinReward.value ?? 0,
-                      )}
-                </Text>
-
-                <Text
-                  style={
-                    styles.spinResultCurrencyWord
-                  }
-                >
-                  جنيه
-                </Text>
-
-                <Text
-                  style={
-                    styles.spinResultMessage
-                  }
-                >
-                  {spinReward.type ===
-                  'next_order_discount'
-                    ? 'اتحفظت للطلب الجاي'
-                    : 'اتخصمت من طلبك'}
-                </Text>
-
-                {spinReward.type ===
-                'next_order_discount' ? (
-                  <View
-                    style={
-                      styles.spinResultFutureMeta
-                    }
-                  >
-                    <Text
-                      style={
-                        styles.spinResultFutureMetaText
-                      }
-                    >
-                      صالحة لمدة 3 أيام • عند طلب {spinReward.minimumNextOrder ?? 0}ج أو أكتر
-                    </Text>
-                  </View>
-                ) : (
-                  <View
-                    style={
-                      styles.spinResultLedger
-                    }
-                  >
-                    <View
-                      style={
-                        styles.spinResultLedgerDivider
-                      }
-                    />
-
-                    <View
-                      style={
-                        styles.spinResultLedgerRow
-                      }
-                    >
-                      <Text
-                        style={
-                          styles.spinResultLedgerOldValue
-                        }
-                      >
-                        ج {formatSummaryAmount(
-                          grandTotalBeforeSpin,
-                        )}
-                      </Text>
-
-                      <Ionicons
-                        name="arrow-forward"
-                        size={20}
-                        color="rgba(255,255,255,0.72)"
-                      />
-
-                      <Text
-                        style={
-                          styles.spinResultLedgerNewValue
-                        }
-                      >
-                        ج {formatSummaryAmount(
-                          grandTotal,
-                        )}
-                      </Text>
-                    </View>
-                  </View>
-                )}
-
-                {spinRewardPaused ? (
-                  <View
-                    style={
-                      styles.spinPausedNotice
-                    }
-                  >
-                    <Ionicons
-                      name="lock-closed-outline"
-                      size={15}
-                      color="#E5C56F"
-                    />
-
-                    <Text
-                      style={
-                        styles.spinPausedNoticeText
-                      }
-                    >
-                      {spinRewardDifferentStore
-                        ? 'المكافأة مرتبطة بالسلة اللي لفيت منها.'
-                        : `المكافأة محفوظة لحد ما ترجع السلة لـ${Math.ceil(
-                            spinUnlockSubtotal,
-                          )}ج.`}
-                    </Text>
-                  </View>
-                ) : null}
-
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.spinPrimaryButton,
-                    styles.spinPrimaryButtonResult,
-                    pressed &&
-                      styles.bottomButtonPressed,
-                  ]}
-                  onPress={closeSpinModal}
-                >
-                  <View
-                    style={
-                      styles.spinPrimaryButtonRow
-                    }
-                  >
-                    <Text
-                      style={[
-                        styles.spinPrimaryButtonText,
-                        styles.spinPrimaryButtonTextDark,
-                      ]}
-                    >
-                      {spinReward.type ===
-                        'next_order_discount'
-                        ? 'تمام'
-                        : 'كمّل الطلب'}
-                    </Text>
-
-
-                  </View>
-                </Pressable>
-              </View>
-            ) : (
-              <View
-                style={
-                  styles.spinReadyContent
-                }
-              >
-                <View
-                  style={
-                    styles.spinReadyBackdropGlowTop
-                  }
-                />
-                <View
-                  style={
-                    styles.spinReadyBackdropGlowBottom
-                  }
-                />
-
-
-
-                <Text
-                  style={
-                    styles.spinSheetTitle
-                  }
-                >
-                  مكافأتك جاهزة
-                </Text>
-
-
-
-                {spinModalPhase ===
-                  'spinning' ? (
-                  <SpinWheelGraphic
-                    rewards={getSpinRewards(
-                      inferredSpinMode,
-                    )}
-                    rotation={spinRotation}
-                  />
-                ) : (
-                  <View
-                    style={
-                      styles.spinRevealStage
-                    }
-                  >
-                    <View
-                      style={
-                        styles.spinRevealOrbitGlow
-                      }
-                    />
-                    <View
-                      style={
-                        styles.spinRevealOrbitRing
-                      }
-                    />
-
-                    <View
-                      style={
-                        styles.spinRevealTicketWrap
-                      }
-                    >
-                      <Ionicons
-                        name="ticket"
-                        size={40}
-                        color="#09150F"
-                      />
-                    </View>
-                  </View>
-                )}
-
-                <Pressable
-                  disabled={
-                    spinModalPhase ===
-                      'spinning' ||
-                    isClaimingSpin
-                  }
-                  style={({ pressed }) => [
-                    styles.spinPrimaryButton,
-                    styles.spinPrimaryButtonLight,
-                    (spinModalPhase ===
-                      'spinning' ||
-                      isClaimingSpin) &&
-                      styles.spinPrimaryButtonDisabled,
-                    pressed &&
-                      spinModalPhase !==
-                        'spinning' &&
-                      !isClaimingSpin &&
-                      styles.bottomButtonPressed,
-                  ]}
-                  onPress={() => {
-                    void handleSpin();
-                  }}
-                >
-                  {spinModalPhase ===
-                    'spinning' ||
-                  isClaimingSpin ? (
-                    <View
-                      style={
-                        styles.spinButtonLoading
-                      }
-                    >
-                      <ActivityIndicator
-                        size="small"
-                        color="#07140F"
-                      />
-
-                      <Text
-                        style={[
-                          styles.spinPrimaryButtonText,
-                          styles.spinPrimaryButtonTextLight,
-                        ]}
-                      >
-                        جاري الكشف...
-                      </Text>
-                    </View>
-                  ) : (
-                    <View
-                      style={
-                        styles.spinPrimaryButtonRow
-                      }
-                    >
-                      <Text
-                        style={[
-                          styles.spinPrimaryButtonText,
-                          styles.spinPrimaryButtonTextLight,
-                        ]}
-                      >
-                        العب واكسب
-                      </Text>
-
-
-                    </View>
-                  )}
-                </Pressable>
-
-                <View
-                  style={styles.spinFinePrintRow}
-                >
-                  <Text
-                    style={styles.spinFinePrint}
-                  >
-                    يمكنك استخدامها الآن
-                  </Text>
-
-                  <Ionicons
-                    name="shield-checkmark-outline"
-                    size={12}
-                    color="#7DBE72"
-                  />
-                </View>
-              </View>
-            )}
-          </View>
-        </View>
-      </Modal>
 
       {/* ORDER NOTE EDITOR */}
 
@@ -5683,1052 +4232,10 @@ const styles = StyleSheet.create({
   },
 
 
-  /* ---------------------------------- */
-  /* SPIN REWARD                        */
-  /* ---------------------------------- */
-
-  spinSection: {
-    backgroundColor: '#ffffff',
-    paddingHorizontal: 18,
-    paddingTop: 18,
+  pointsRow: {
+    flexDirection: 'row-reverse', direction: 'ltr', alignItems: 'center', gap: 10,
+    marginVertical: 12, padding: 14, backgroundColor: '#EFFAF3', borderRadius: 16,
   },
-
-  spinCard: {
-    backgroundColor: '#FAFBFA',
-    borderColor: '#E8ECE9',
-    borderRadius: 24,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-
-  spinCardReady: {
-    backgroundColor: '#07140F',
-    borderColor: '#10261D',
-  },
-
-  spinCardRewarded: {
-    backgroundColor: '#07140F',
-    borderColor: '#10261D',
-  },
-
-  spinCardPaused: {
-    borderColor: '#DDBD73',
-  },
-
-  spinCardPressed: {
-    opacity: 0.92,
-    transform: [
-      {
-        scale: 0.994,
-      },
-    ],
-  },
-
-  spinLockedCardBody: {
-    minHeight: 136,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    position: 'relative',
-  },
-
-  spinLockedCardTopRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-
-  spinLockedTopIcon: {
-    alignItems: 'center',
-    borderColor: '#E1E5E2',
-    borderRadius: 14,
-    borderWidth: 1,
-    height: 28,
-    justifyContent: 'center',
-    width: 28,
-  },
-
-  spinLockedTitle: {
-    color: '#0E1914',
-    fontSize: 15.5,
-    fontWeight: '900',
-    letterSpacing: -0.35,
-    lineHeight: 21,
-    marginTop: 8,
-    textAlign: 'center',
-    writingDirection: 'rtl',
-  },
-
-  spinLockedAmountRow: {
-    alignItems: 'flex-end',
-    flexDirection: 'row-reverse',
-    justifyContent: 'center',
-    marginTop: 11,
-  },
-
-  spinLockedCurrentValue: {
-    color: '#02130F',
-    fontSize: 34,
-    fontWeight: '900',
-    letterSpacing: -1.6,
-    lineHeight: 40,
-  },
-
-  spinLockedGoalText: {
-    color: '#5E6866',
-    fontSize: 12,
-    fontWeight: '600',
-    lineHeight: 18,
-    marginBottom: 4,
-    marginRight: 7,
-    writingDirection: 'rtl',
-  },
-
-  spinProgressArea: {
-    marginTop: 8,
-  },
-
-  spinProgressTrack: {
-    backgroundColor: '#E8ECEA',
-    borderRadius: 999,
-    height: 5,
-    overflow: 'hidden',
-    width: '100%',
-  },
-
-  spinProgressFill: {
-    backgroundColor: '#15995B',
-    borderRadius: 999,
-    height: '100%',
-  },
-
-  spinLockedRemainingRow: {
-    alignItems: 'baseline',
-    flexDirection: 'row-reverse',
-    marginTop: 7,
-  },
-
-  spinLockedRemainingNumber: {
-    color: '#178857',
-    fontSize: 14,
-    fontWeight: '900',
-    lineHeight: 19,
-  },
-
-  spinLockedRemainingLabel: {
-    color: '#535F5B',
-    fontSize: 11,
-    fontWeight: '600',
-    marginRight: 5,
-    writingDirection: 'rtl',
-  },
-
-  spinLockedDivider: {
-    backgroundColor: '#ECEFED',
-    height: 1,
-    marginTop: 8,
-    width: '100%',
-  },
-
-  spinLockedHintRow: {
-    alignItems: 'center',
-    flexDirection: 'row-reverse',
-    marginTop: 8,
-  },
-
-  spinLockedHintIcon: {
-    alignItems: 'center',
-    borderColor: '#E6E9E7',
-    borderRadius: 14,
-    borderWidth: 1,
-    height: 28,
-    justifyContent: 'center',
-    marginLeft: 8,
-    width: 28,
-  },
-
-  spinLockedHintText: {
-    color: '#57605D',
-    flex: 1,
-    fontSize: 11,
-    fontWeight: '600',
-    lineHeight: 16,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
-
-  spinLockedCornerGlow: {
-    backgroundColor: 'rgba(84, 193, 115, 0.11)',
-    borderRadius: 100,
-    bottom: -75,
-    height: 132,
-    position: 'absolute',
-    right: -10,
-    transform: [
-      { rotate: '-20deg' },
-    ],
-    width: 132,
-  },
-
-  spinCardReadyBody: {
-    minHeight: 108,
-    overflow: 'hidden',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    position: 'relative',
-  },
-
-  spinCardReadyGlowOne: {
-    backgroundColor: 'rgba(66, 195, 94, 0.26)',
-    borderRadius: 105,
-    bottom: -60,
-    height: 180,
-    left: -30,
-    position: 'absolute',
-    width: 180,
-  },
-
-  spinCardReadyGlowTwo: {
-    backgroundColor: 'rgba(191, 255, 166, 0.10)',
-    borderRadius: 100,
-    height: 120,
-    position: 'absolute',
-    right: 40,
-    top: -30,
-    width: 120,
-  },
-
-  spinCardReadyPill: {
-    alignItems: 'center',
-    alignSelf: 'flex-end',
-    backgroundColor: 'rgba(6, 38, 26, 0.72)',
-    borderColor: 'rgba(181, 255, 188, 0.12)',
-    borderRadius: 999,
-    borderWidth: 1,
-    flexDirection: 'row-reverse',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-
-  spinCardReadyPillText: {
-    color: '#F3FBF5',
-    fontSize: 9.5,
-    fontWeight: '700',
-    writingDirection: 'rtl',
-  },
-
-  spinCardReadyTitle: {
-    color: '#F7FBF8',
-    fontSize: 18,
-    fontWeight: '900',
-    letterSpacing: -0.4,
-    lineHeight: 23,
-    marginTop: 7,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
-
-  spinCardReadySubtitle: {
-    color: 'rgba(255,255,255,0.82)',
-    fontSize: 10.5,
-    fontWeight: '500',
-    lineHeight: 16,
-    marginTop: 3,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
-
-  spinCardReadyFooter: {
-    alignItems: 'center',
-    alignSelf: 'stretch',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    flexDirection: 'row-reverse',
-    justifyContent: 'center',
-    marginTop: 8,
-    minHeight: 36,
-  },
-
-  spinCardReadyFooterText: {
-    color: '#07140F',
-    fontSize: 11.5,
-    fontWeight: '900',
-    marginHorizontal: 5,
-    writingDirection: 'rtl',
-  },
-
-  spinRewardCardBody: {
-    minHeight: 108,
-    overflow: 'hidden',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    position: 'relative',
-  },
-
-  spinRewardCardHeaderRow: {
-    alignItems: 'center',
-    flexDirection: 'row-reverse',
-    justifyContent: 'center',
-  },
-
-  spinRewardCardBadge: {
-    alignItems: 'center',
-    backgroundColor: 'rgba(101, 206, 120, 0.24)',
-    borderRadius: 13,
-    height: 26,
-    justifyContent: 'center',
-    width: 26,
-  },
-
-  spinRewardCardHeaderText: {
-    color: '#8FD37B',
-    fontSize: 11.5,
-    fontWeight: '800',
-    marginRight: 5,
-    writingDirection: 'rtl',
-  },
-
-  spinRewardCardValue: {
-    color: '#FFFFFF',
-    fontSize: 50,
-    fontWeight: '900',
-    letterSpacing: -2,
-    lineHeight: 56,
-    marginTop: 5,
-    textAlign: 'center',
-  },
-
-  spinRewardCardCurrency: {
-    color: '#79BC66',
-    fontSize: 13.5,
-    fontWeight: '800',
-    marginTop: -2,
-    textAlign: 'center',
-    writingDirection: 'rtl',
-  },
-
-  spinRewardCardSubtitle: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '700',
-    lineHeight: 17,
-    marginTop: 4,
-    textAlign: 'center',
-    writingDirection: 'rtl',
-  },
-
-  spinInlineErrorText: {
-    color: '#B5473A',
-    fontSize: 11,
-    fontWeight: '700',
-    lineHeight: 17,
-    paddingHorizontal: 18,
-    paddingBottom: 14,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
-
-  spinModalRoot: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-
-  spinModalBackdrop: {
-    backgroundColor:
-      'rgba(0, 0, 0, 0.54)',
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-    right: 0,
-    top: 0,
-  },
-
-  spinSheet: {
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    minHeight: '60%',
-    overflow: 'hidden',
-    paddingBottom: 14,
-    paddingHorizontal: 16,
-    paddingTop: 9,
-
-    shadowColor: '#03150D',
-    shadowOffset: {
-      width: 0,
-      height: -10,
-    },
-    shadowOpacity: 0.22,
-    shadowRadius: 24,
-
-    elevation: 26,
-  },
-
-  spinSheetDark: {
-    backgroundColor: '#05110D',
-  },
-
-  spinSheetHandle: {
-    alignSelf: 'center',
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    borderRadius: 4,
-    height: 4,
-    width: 40,
-  },
-
-  spinSheetClose: {
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    borderRadius: 17,
-    borderWidth: 1,
-    height: 34,
-    justifyContent: 'center',
-    marginTop: 7,
-    width: 34,
-  },
-
-  spinSheetCloseDark: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderColor: 'rgba(255,255,255,0.08)',
-  },
-
-  spinSheetClosePressed: {
-    opacity: 0.65,
-    transform: [
-      {
-        scale: 0.96,
-      },
-    ],
-  },
-
-  spinReadyContent: {
-    alignItems: 'center',
-    flex: 1,
-    overflow: 'hidden',
-    paddingTop: 4,
-    position: 'relative',
-  },
-
-  spinReadyBackdropGlowTop: {
-    backgroundColor: 'rgba(141, 234, 126, 0.12)',
-    borderRadius: 200,
-    height: 240,
-    position: 'absolute',
-    right: 65,
-    top: -70,
-    width: 240,
-  },
-
-  spinReadyBackdropGlowBottom: {
-    backgroundColor: 'rgba(41, 166, 73, 0.14)',
-    borderRadius: 180,
-    bottom: 120,
-    height: 170,
-    left: -70,
-    width: 170,
-    position: 'absolute',
-  },
-
-  spinReadyTopPill: {
-    alignItems: 'center',
-    backgroundColor: 'rgba(5, 29, 20, 0.72)',
-    borderColor: 'rgba(201,255,195,0.10)',
-    borderRadius: 999,
-    borderWidth: 1,
-    flexDirection: 'row-reverse',
-    gap: 5,
-    marginTop: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-
-  spinReadyTopPillText: {
-    color: '#EAF8EE',
-    fontSize: 10,
-    fontWeight: '700',
-    writingDirection: 'rtl',
-  },
-
-  spinSheetTitle: {
-    color: '#FFFFFF',
-    fontSize: 21,
-    fontWeight: '900',
-    letterSpacing: -0.6,
-    lineHeight: 28,
-    marginTop: 10,
-    textAlign: 'center',
-    writingDirection: 'rtl',
-  },
-
-  spinSheetSubtitle: {
-    color: 'rgba(255,255,255,0.82)',
-    fontSize: 10.5,
-    fontWeight: '500',
-    lineHeight: 16,
-    marginTop: 4,
-    textAlign: 'center',
-    writingDirection: 'rtl',
-  },
-
-  spinRevealStage: {
-    alignItems: 'center',
-    height: 142,
-    justifyContent: 'center',
-    marginTop: 6,
-    position: 'relative',
-    width: '100%',
-  },
-
-  spinRevealOrbitGlow: {
-    backgroundColor: 'rgba(102, 255, 120, 0.18)',
-    borderRadius: 90,
-    bottom: 18,
-    height: 120,
-    left: 24,
-    position: 'absolute',
-    width: 120,
-  },
-
-  spinRevealOrbitRing: {
-    borderColor: 'rgba(232, 244, 225, 0.78)',
-    borderRadius: 66,
-    borderWidth: 1.5,
-    height: 132,
-    width: 132,
-  },
-
-  spinRevealOrbitDot: {
-    backgroundColor: '#F7FFF8',
-    borderRadius: 5,
-    height: 9,
-    position: 'absolute',
-    top: 20,
-    width: 9,
-  },
-
-  spinRevealTicketWrap: {
-    alignItems: 'center',
-    backgroundColor: '#C8F187',
-    borderRadius: 14,
-    height: 52,
-    justifyContent: 'center',
-    position: 'absolute',
-    transform: [
-      { rotate: '-18deg' },
-    ],
-    width: 52,
-  },
-
-  spinWheelStage: {
-    alignItems: 'center',
-    height: 252,
-    justifyContent: 'center',
-    marginTop: 2,
-    position: 'relative',
-    width: 242,
-  },
-
-  spinWheelHaloOuter: {
-    backgroundColor: '#EAF8F0',
-    borderRadius: 121,
-    height: 242,
-    opacity: 0.64,
-    position: 'absolute',
-    width: 242,
-  },
-
-  spinWheelHaloInner: {
-    backgroundColor: '#F4FCF7',
-    borderColor: '#D7EFE0',
-    borderRadius: 114,
-    borderWidth: 1,
-    height: 228,
-    position: 'absolute',
-    width: 228,
-  },
-
-  spinWheelAssembly: {
-    alignItems: 'center',
-    height: PREMIUM_WHEEL_SIZE,
-    justifyContent: 'center',
-    width: PREMIUM_WHEEL_SIZE,
-  },
-
-  spinWheelOuterRim: {
-    backgroundColor: '#073B27',
-    borderColor: '#FFFFFF',
-    borderRadius:
-      PREMIUM_WHEEL_SIZE / 2,
-    borderWidth: 5,
-    height: PREMIUM_WHEEL_SIZE,
-    overflow: 'hidden',
-    position: 'relative',
-    width: PREMIUM_WHEEL_SIZE,
-
-    shadowColor: '#06321F',
-    shadowOffset: {
-      width: 0,
-      height: 15,
-    },
-    shadowOpacity: 0.22,
-    shadowRadius: 24,
-
-    elevation: 15,
-  },
-
-  spinWheelRimHighlight: {
-    borderColor: 'rgba(255,255,255,0.46)',
-    borderRadius:
-      PREMIUM_WHEEL_SIZE / 2,
-    borderWidth: 1,
-    bottom: 5,
-    left: 5,
-    position: 'absolute',
-    right: 5,
-    top: 5,
-    zIndex: 5,
-  },
-
-  spinWheelSvg: {
-    left: 0,
-    position: 'absolute',
-    top: 0,
-  },
-
-  spinWheelLabel: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'absolute',
-    zIndex: 8,
-  },
-
-  spinWheelLabelMain: {
-    fontSize: 9.5,
-    fontWeight: '900',
-    letterSpacing: -0.1,
-    lineHeight: 12,
-    textAlign: 'center',
-    writingDirection: 'rtl',
-  },
-
-  spinWheelLabelSub: {
-    fontSize: 7,
-    fontWeight: '800',
-    lineHeight: 8,
-    marginTop: 1,
-    textAlign: 'center',
-    writingDirection: 'rtl',
-  },
-
-  spinWheelLabelLight: {
-    color: '#FFFFFF',
-  },
-
-  spinWheelLabelLightMuted: {
-    color: 'rgba(255,255,255,0.76)',
-  },
-
-  spinWheelLabelDark: {
-    color: '#0B5B33',
-  },
-
-  spinWheelLabelDarkMuted: {
-    color: '#4B7B61',
-  },
-
-  spinWheelCenterShadow: {
-    alignItems: 'center',
-    backgroundColor: 'rgba(3,48,28,0.13)',
-    borderRadius: 36,
-    height: 72,
-    justifyContent: 'center',
-    position: 'absolute',
-    width: 72,
-
-    shadowColor: '#052E1D',
-    shadowOffset: {
-      width: 0,
-      height: 6,
-    },
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-
-    elevation: 14,
-  },
-
-  spinWheelCenterOuter: {
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderColor: '#D9F0E2',
-    borderRadius: 32,
-    borderWidth: 1,
-    height: 64,
-    justifyContent: 'center',
-    width: 64,
-  },
-
-  spinWheelCenterInner: {
-    alignItems: 'center',
-    backgroundColor: BRAND_GREEN,
-    borderRadius: 26,
-    height: 52,
-    justifyContent: 'center',
-    overflow: 'hidden',
-    width: 52,
-  },
-
-  spinWheelCenterShine: {
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    borderRadius: 70,
-    height: 68,
-    left: -27,
-    position: 'absolute',
-    top: -44,
-    transform: [
-      {
-        rotate: '-18deg',
-      },
-    ],
-    width: 104,
-  },
-
-  spinWheelCenterText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '900',
-    lineHeight: 14,
-    marginTop: 1,
-    textAlign: 'center',
-    writingDirection: 'rtl',
-  },
-
-  spinWheelPointerWrap: {
-    alignItems: 'center',
-    height: 46,
-    justifyContent: 'flex-start',
-    position: 'absolute',
-    top: 1,
-    width: 40,
-    zIndex: 30,
-  },
-
-  spinWheelPointerCap: {
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderColor: '#D2EBDD',
-    borderRadius: 16,
-    borderWidth: 1,
-    height: 32,
-    justifyContent: 'center',
-    width: 32,
-
-    shadowColor: '#072D1D',
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    shadowOpacity: 0.14,
-    shadowRadius: 8,
-
-    elevation: 11,
-  },
-
-  spinWheelPointerDot: {
-    backgroundColor: BRAND_GREEN,
-    borderRadius: 5,
-    height: 10,
-    width: 10,
-  },
-
-  spinWheelPointerTip: {
-    borderLeftColor: 'transparent',
-    borderLeftWidth: 6,
-    borderRightColor: 'transparent',
-    borderRightWidth: 6,
-    borderTopColor: '#FFFFFF',
-    borderTopWidth: 11,
-    height: 0,
-    marginTop: -4,
-    width: 0,
-  },
-
-  spinPrimaryButton: {
-    alignItems: 'center',
-    borderRadius: 16,
-    height: 46,
-    justifyContent: 'center',
-    marginTop: 6,
-    width: '100%',
-  },
-
-  spinPrimaryButtonLight: {
-    backgroundColor: '#FFFFFF',
-  },
-
-  spinPrimaryButtonResult: {
-    backgroundColor: '#67B457',
-    marginTop: 16,
-  },
-
-  spinPrimaryButtonDisabled: {
-    opacity: 0.82,
-  },
-
-  spinPrimaryButtonRow: {
-    alignItems: 'center',
-    flexDirection: 'row-reverse',
-    justifyContent: 'center',
-  },
-
-  spinPrimaryButtonText: {
-    fontSize: 13,
-    fontWeight: '900',
-    writingDirection: 'rtl',
-  },
-
-  spinPrimaryButtonTextLight: {
-    color: '#07140F',
-    marginHorizontal: 6,
-  },
-
-  spinPrimaryButtonTextDark: {
-    color: '#FFFFFF',
-    marginHorizontal: 6,
-  },
-
-  spinButtonLoading: {
-    alignItems: 'center',
-    flexDirection: 'row-reverse',
-    gap: 9,
-  },
-
-  spinFinePrintRow: {
-    alignItems: 'center',
-    flexDirection: 'row-reverse',
-    gap: 5,
-    marginTop: 8,
-  },
-
-  spinFinePrint: {
-    color: 'rgba(255,255,255,0.82)',
-    fontSize: 10,
-    textAlign: 'center',
-    writingDirection: 'rtl',
-  },
-
-  spinResultContent: {
-    alignItems: 'center',
-    flex: 1,
-    justifyContent: 'flex-start',
-    overflow: 'hidden',
-    paddingBottom: 14,
-    paddingHorizontal: 7,
-    paddingTop: 14,
-    position: 'relative',
-  },
-
-  spinResultGlowTop: {
-    backgroundColor: 'rgba(221, 255, 180, 0.15)',
-    borderRadius: 200,
-    height: 260,
-    position: 'absolute',
-    right: 100,
-    top: -120,
-    width: 260,
-  },
-
-  spinResultGlowCenter: {
-    backgroundColor: 'rgba(90, 212, 92, 0.22)',
-    borderRadius: 220,
-    height: 320,
-    position: 'absolute',
-    top: 120,
-    width: 320,
-  },
-
-  spinResultConfettiOne: {
-    backgroundColor: 'rgba(170, 255, 120, 0.72)',
-    height: 16,
-    left: 20,
-    position: 'absolute',
-    top: 50,
-    transform: [{ rotate: '-45deg' }],
-    width: 10,
-  },
-
-  spinResultConfettiTwo: {
-    backgroundColor: 'rgba(90, 205, 112, 0.74)',
-    height: 16,
-    left: 58,
-    position: 'absolute',
-    top: 108,
-    transform: [{ rotate: '45deg' }],
-    width: 10,
-  },
-
-  spinResultConfettiThree: {
-    backgroundColor: 'rgba(134, 239, 152, 0.74)',
-    height: 14,
-    position: 'absolute',
-    right: 34,
-    top: 58,
-    transform: [{ rotate: '45deg' }],
-    width: 9,
-  },
-
-  spinResultConfettiFour: {
-    backgroundColor: 'rgba(73, 171, 96, 0.74)',
-    height: 16,
-    position: 'absolute',
-    right: 16,
-    top: 116,
-    transform: [{ rotate: '-45deg' }],
-    width: 10,
-  },
-
-  spinResultConfettiFive: {
-    backgroundColor: 'rgba(151, 241, 120, 0.66)',
-    height: 14,
-    left: 74,
-    position: 'absolute',
-    top: 264,
-    transform: [{ rotate: '-45deg' }],
-    width: 9,
-  },
-
-  spinResultConfettiSix: {
-    backgroundColor: 'rgba(73, 171, 96, 0.52)',
-    height: 14,
-    position: 'absolute',
-    right: 46,
-    top: 280,
-    transform: [{ rotate: '45deg' }],
-    width: 9,
-  },
-
-  spinResultStatusBadge: {
-    alignItems: 'center',
-    marginTop: 8,
-  },
-
-  spinResultStatusIcon: {
-    alignItems: 'center',
-    backgroundColor: 'rgba(156, 223, 139, 0.84)',
-    borderRadius: 17,
-    height: 34,
-    justifyContent: 'center',
-    width: 34,
-  },
-
-  spinResultStatusText: {
-    color: '#A5DB82',
-    fontSize: 11.5,
-    fontWeight: '800',
-    marginTop: 7,
-    textAlign: 'center',
-    writingDirection: 'rtl',
-  },
-
-  spinResultMassiveValue: {
-    color: '#FFFFFF',
-    fontSize: 64,
-    fontWeight: '900',
-    letterSpacing: -3.2,
-    lineHeight: 70,
-    marginTop: 8,
-    textAlign: 'center',
-  },
-
-  spinResultCurrencyWord: {
-    color: '#7DC465',
-    fontSize: 16,
-    fontWeight: '900',
-    marginTop: -2,
-    textAlign: 'center',
-    writingDirection: 'rtl',
-  },
-
-  spinResultMessage: {
-    color: '#FFFFFF',
-    fontSize: 11.5,
-    fontWeight: '800',
-    lineHeight: 18,
-    marginTop: 5,
-    textAlign: 'center',
-    writingDirection: 'rtl',
-  },
-
-  spinResultFutureMeta: {
-    alignItems: 'center',
-    marginTop: 13,
-    paddingHorizontal: 10,
-  },
-
-  spinResultFutureMetaText: {
-    color: 'rgba(255,255,255,0.86)',
-    fontSize: 11,
-    fontWeight: '600',
-    lineHeight: 17,
-    textAlign: 'center',
-    writingDirection: 'rtl',
-  },
-
-  spinResultLedger: {
-    marginTop: 13,
-    width: '100%',
-  },
-
-  spinResultLedgerDivider: {
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    height: 1,
-    width: '100%',
-  },
-
-  spinResultLedgerRow: {
-    alignItems: 'center',
-    flexDirection: 'row-reverse',
-    justifyContent: 'space-between',
-    marginTop: 8,
-    paddingHorizontal: 6,
-  },
-
-  spinResultLedgerOldValue: {
-    color: 'rgba(255,255,255,0.62)',
-    fontSize: 14,
-    fontWeight: '500',
-    writingDirection: 'rtl',
-  },
-
-  spinResultLedgerNewValue: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '900',
-    writingDirection: 'rtl',
-  },
-
-  spinPausedNotice: {
-    alignItems: 'center',
-    backgroundColor: 'rgba(193, 145, 42, 0.14)',
-    borderColor: 'rgba(221, 188, 110, 0.24)',
-    borderRadius: 14,
-    borderWidth: 1,
-    flexDirection: 'row-reverse',
-    gap: 7,
-    marginTop: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    width: '100%',
-  },
-
-  spinPausedNoticeText: {
-    color: '#E2C98B',
-    flex: 1,
-    fontSize: 11.5,
-    fontWeight: '600',
-    lineHeight: 18,
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
-
   /* ---------------------------------- */
   /* ORDER NOTES                        */
   /* ---------------------------------- */
