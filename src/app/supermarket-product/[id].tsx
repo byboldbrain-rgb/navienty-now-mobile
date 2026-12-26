@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
+    Platform,
     Pressable,
     ScrollView,
     StyleSheet,
@@ -613,31 +614,29 @@ export default function ProductDetailScreen() {
     });
   };
 
+  const closeButton = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="إغلاق"
+      style={({ pressed }) => [
+        styles.closeButton,
+        Platform.OS === 'android' && { top: Math.max(insets.top, 24) + 12 },
+        pressed && styles.headerButtonPressed,
+      ]}
+      onPress={() => router.back()}
+    >
+      <Ionicons name="close" size={22} color="#242424" />
+    </Pressable>
+  );
+
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={styles.root}>
+    <SafeAreaView edges={['bottom']} style={styles.root}>
       <Stack.Screen options={{ headerShown: false, animation: 'slide_from_bottom', gestureEnabled: true }} />
       <StatusBar style="dark" />
       <View style={[styles.page, { width: pageWidth }]}>
-        {/* Minimal product header: back navigation only. */}
-        <View style={styles.header}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="رجوع"
-            style={({ pressed }) => [
-              styles.backButton,
-              pressed && styles.headerButtonPressed,
-            ]}
-            onPress={() => router.back()}
-          >
-            <Ionicons
-              color={NAVIENTY_NOW_COLORS.text}
-              name="arrow-back-outline"
-              size={20}
-            />
-          </Pressable>
-        </View>
         {loading ? (
           <View style={styles.loadingPanel}>
+            {closeButton}
             <View style={[styles.skeletonHero, { height: heroHeight }]}>
               <ActivityIndicator size="large" color={GREEN} />
             </View>
@@ -649,6 +648,7 @@ export default function ProductDetailScreen() {
           </View>
         ) : failed || !product || !catalog ? (
           <View style={styles.errorPanel}>
+            {closeButton}
             <Ionicons name="cube-outline" size={42} color="#9E9E9E" />
             <Text style={styles.errorTitle}>المنتج غير متاح حاليًا</Text>
             <Text style={styles.errorCaption}>ممكن يكون المنتج اتشال أو فيه مشكلة في الاتصال.</Text>
@@ -660,6 +660,7 @@ export default function ProductDetailScreen() {
           <>
             <ScrollView
               ref={mainScrollRef}
+              contentInsetAdjustmentBehavior="never"
               style={styles.scroll}
               contentContainerStyle={[styles.scrollContent, { paddingBottom: 130 + insets.bottom }]}
               showsVerticalScrollIndicator={false}
@@ -699,6 +700,7 @@ export default function ProductDetailScreen() {
                     ))}
                   </View>
                 )}
+                {closeButton}
               </View>
 
               <View style={styles.details}>
@@ -883,28 +885,31 @@ const styles = StyleSheet.create({
   page: { flex: 1, alignSelf: 'center', maxWidth: MAX_PAGE_WIDTH, backgroundColor: '#FFFFFF' },
   scroll: { flex: 1, backgroundColor: '#FFFFFF' },
   scrollContent: { paddingBottom: 24 },
-  hero: { position: 'relative', backgroundColor: PRODUCT_HERO.backgroundColor, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  hero: { direction: 'ltr', position: 'relative', backgroundColor: PRODUCT_HERO.backgroundColor, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   emoji: { fontSize: 100 },
-  header: {
+  closeButton: {
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    flexDirection: 'row',
-    gap: 10,
-    paddingBottom: 10,
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    zIndex: 10,
-  },
-  backButton: {
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderColor: '#E6E6E6',
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-    height: 40,
+    backgroundColor: '#ffffff',
+    borderColor: 'rgba(0,0,0,0.08)',
+    borderRadius: 22,
+    borderWidth: 1,
+    height: 44,
     justifyContent: 'center',
-    width: 40,
+    end: 22,
+    zIndex: 10,
+    position: 'absolute',
+    shadowColor: '#000000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.12,
+    shadowRadius: 5,
+    elevation: 5,
+    top: 50,
+    width: 44,
   },
+
   headerButtonPressed: {
     backgroundColor: '#F7F7F7',
     transform: [{ scale: 0.97 }],
@@ -1096,11 +1101,11 @@ const styles = StyleSheet.create({
   footerPurchasePrices: { flexShrink: 1, alignItems: 'flex-end', justifyContent: 'center', gap: 2 },
   footerPriceNow: { fontSize: 16, color: '#FFFFFF', fontWeight: '800', textAlign: 'right', writingDirection: 'rtl' },
   footerPriceOld: { fontSize: 11.5, color: '#E0F8E9', textDecorationLine: 'line-through', textAlign: 'right', writingDirection: 'rtl' },
-  loadingPanel: { flex: 1 },
+  loadingPanel: { direction: 'ltr', flex: 1 },
   skeletonHero: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#F5F5F5' },
   skeletonCopy: { padding: 24, gap: 14 },
   skeletonLine: { backgroundColor: '#ECECEC', borderRadius: 8, height: 18 },
-  errorPanel: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, gap: 14 },
+  errorPanel: { direction: 'ltr', flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, gap: 14 },
   errorTitle: { fontSize: 18, fontWeight: '800', color: '#222222' },
   errorCaption: { fontSize: 13, color: '#777777', textAlign: 'center' },
   retryButton: { backgroundColor: GREEN, borderRadius: 14, paddingHorizontal: 26, paddingVertical: 12 },
