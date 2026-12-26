@@ -36,6 +36,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { ensureAppSession } from '../services/anonymous-auth-service';
 import { useAuthSession } from '../hooks/use-auth-session';
 import { useDatabaseFirstArtworkSource } from '../hooks/use-database-first-artwork';
 import { supabase } from '../lib/supabase';
@@ -163,6 +164,7 @@ const REF = {
 
 type AuthStep =
   | 'landing'
+  | 'email'
   | 'phone'
   | 'otp';
 
@@ -338,6 +340,7 @@ type ProviderButtonProps = {
 
   provider:
     | SocialProvider
+    | 'email'
     | 'phone';
 
   disabled?: boolean;
@@ -376,6 +379,7 @@ function ProviderButton({
       );
     }
 
+    if (provider === 'email') return <Ionicons name="mail-outline" size={px(REF.providerIconSize)} color={NAVIENTY_NOW_COLORS.text} />;
     if (provider === 'phone') {
       return (
         <Ionicons
@@ -920,6 +924,69 @@ export default function LoginScreen() {
     redirectAfterLogin,
   ]);
 
+  const [providers, setProviders] = useState<Record<string, boolean>>({ email: true });
+  const [email, setEmail] = useState('');
+  const [emailCode, setEmailCode] = useState('');
+  const [sentTo, setSentTo] = useState('');
+  const [linkGuest, setLinkGuest] = useState(true);
+  const linking = authState.status === 'anonymous' && linkGuest;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    void fetch(process.env.EXPO_PUBLIC_SUPABASE_URL + '/auth/v1/settings', {
+      headers: { apikey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '' },
+      signal: controller.signal,
+    }).then(async response => {
+      if (!response.ok) return;
+      const settings = await response.json();
+      if (!controller.signal.aborted && settings.external) setProviders(settings.external);
+    }).catch(() => {}).finally(() => clearTimeout(timer));
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, []);
+
+  async function submitEmail() {
+    if (isSubmitting) return;
+    const address = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+      setFormMessage({ type: 'error', text: 'اكتب بريد إلكتروني صحيح' });
+      return;
+    }
+    setIsSubmitting(true);
+    setFormMessage(null);
+    try {
+      if (!sentTo) {
+        const { error } = linking
+          ? await supabase.auth.updateUser({ email: address })
+          : await supabase.auth.signInWithOtp({ email: address, options: { shouldCreateUser: authState.status !== 'anonymous' } });
+        if (error) throw error;
+        setSentTo(address);
+      } else {
+        const { data, error } = await supabase.auth.verifyOtp({
+          email: sentTo, token: emailCode, type: linking ? 'email_change' : 'email',
+        });
+        if (error || !data.session) throw error;
+        if (linking) await supabase.auth.refreshSession();
+      }
+    } catch {
+      setFormMessage({ type: 'error', text: sentTo
+        ? 'تعذر تأكيد الرمز. راجع الرمز أو اطلب رمز جديد'
+        : 'تعذر إرسال الرسالة. راجع البريد أو جرّب تسجيل الدخول بحساب موجود' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function continueAsGuest() {
+    setIsSubmitting(true);
+    try {
+      await ensureAppSession();
+      handleBack();
+    } catch {
+      setFormMessage({ type: 'error', text: 'تعذر بدء جلسة الضيف. حاول مرة تانية' });
+    } finally { setIsSubmitting(false); }
+  }
+
   const normalizedPhone =
     normalizeEgyptianPhone(
       phoneInput,
@@ -1114,10 +1181,7 @@ export default function LoginScreen() {
           error:
             appleAuthError,
         } =
-          authState.status ===
-          'anonymous'
-            ? await supabase.auth
-                .linkIdentity(
+          linking ? await supabase.auth.linkIdentity(
                   appleCredentials,
                 )
             : await supabase.auth
@@ -1209,10 +1273,7 @@ export default function LoginScreen() {
         data,
         error,
       } =
-        authState.status ===
-        'anonymous'
-          ? await supabase.auth
-              .linkIdentity({
+        linking ? await supabase.auth.linkIdentity({
                 provider,
 
                 options: {
@@ -1319,17 +1380,18 @@ export default function LoginScreen() {
       const {
         error,
       } =
-        await supabase.auth
+        linking
+          ? await supabase.auth.updateUser({ phone: normalizedPhone })
+          : await supabase.auth
           .signInWithOtp({
             phone:
               normalizedPhone,
 
             options: {
               channel:
-                'whatsapp',
+                'sms',
 
-              shouldCreateUser:
-                true,
+              shouldCreateUser: authState.status !== 'anonymous',
             },
           });
 
@@ -1350,7 +1412,7 @@ export default function LoginScreen() {
           'success',
 
         text:
-          'تم إرسال رمز التحقق إليك عبر WhatsApp.',
+          'تم إرسال رمز التحقق إليك عبر SMS.',
       });
     } catch (error) {
       setFormMessage({
@@ -1361,7 +1423,7 @@ export default function LoginScreen() {
           error instanceof
           Error
             ? error.message
-            : 'تعذر إرسال رمز التحقق عبر WhatsApp.',
+            : 'تعذر إرسال رمز التحقق عبر SMS.',
       });
     } finally {
       setIsSubmitting(
@@ -1405,7 +1467,7 @@ export default function LoginScreen() {
               otpCode,
 
             type:
-              'sms',
+              linking ? 'phone_change' : 'sms',
           });
 
       if (error) {
@@ -1456,6 +1518,7 @@ export default function LoginScreen() {
   }
 
   function handleBack() {
+    if (step === 'email') { goBackToLanding(); return; }
     setFormMessage(null);
 
     if (
@@ -1609,6 +1672,7 @@ export default function LoginScreen() {
             {/* ============================= */}
 
             <Pressable
+              disabled={anythingIsLoading}
               accessibilityLabel="العودة"
               accessibilityRole="button"
               hitSlop={12}
@@ -1796,7 +1860,7 @@ export default function LoginScreen() {
                     },
                   ]}
                 >
-                  مرحباً!
+                  أهلًا بيك في Navienty Now
                 </Text>
 
                 <Text
@@ -1826,10 +1890,9 @@ export default function LoginScreen() {
                     },
                   ]}
                 >
-                  {authState.status ===
-                  'anonymous'
-                    ? 'اربط حسابك اختياريًا علشان تقدر تسترجع بياناتك على جهاز آخر'
-                    : 'قم بتسجيل الدخول أو الاشتراك واحصل على تجربة طلب مخصصة لك'}
+                  {linking
+                    ? 'اربط بياناتك بحساب جديد علشان تحتفظ بطلباتك وتجمع نقاط'
+                    : 'سجّل دخولك واجمع نقاط مع كل طلب'}
                 </Text>
               </View>
 
@@ -1852,8 +1915,13 @@ export default function LoginScreen() {
                   },
                 ]}
               >
-                {authState.status !==
-                  'anonymous' && (
+                {providers.email && (
+                  <ProviderButton provider="email" label="المتابعة بالبريد الإلكتروني"
+                    scale={landingScale} disabled={anythingIsLoading}
+                    onPress={() => { setFormMessage(null); setSentTo(''); setEmailCode(''); setStep('email'); }} />
+                )}
+                {providers.phone && (
+
                   <ProviderButton
                     disabled={
                       anythingIsLoading
@@ -1869,7 +1937,7 @@ export default function LoginScreen() {
                   />
                 )}
 
-                <ProviderButton
+                {providers.google && (                <ProviderButton
                   disabled={
                     anythingIsLoading
                   }
@@ -1887,9 +1955,9 @@ export default function LoginScreen() {
                       'google',
                     );
                   }}
-                />
+                />)}
 
-                {Platform.OS ===
+                {providers.apple && (Platform.OS ===
                 'ios' ? (
                   <NativeAppleProviderButton
                     disabled={
@@ -1928,9 +1996,9 @@ export default function LoginScreen() {
                       );
                     }}
                   />
-                )}
+                ))}
 
-                <ProviderButton
+                {providers.facebook && (                <ProviderButton
                   disabled={
                     anythingIsLoading
                   }
@@ -1948,7 +2016,17 @@ export default function LoginScreen() {
                       'facebook',
                     );
                   }}
-                />
+                />)}
+                {authState.status === 'anonymous' && (
+                  <Pressable disabled={anythingIsLoading} style={{ padding: 12 }} onPress={() => {
+                    setLinkGuest(!linkGuest); setFormMessage(null);
+                  }}>
+                    <Text style={styles.secondaryActionText}>{linking ? 'عندي حساب بالفعل' : 'ربط بيانات الضيف بحساب جديد'}</Text>
+                  </Pressable>
+                )}
+                <Pressable disabled={anythingIsLoading} style={{ padding: 12 }} onPress={() => void continueAsGuest()}>
+                  <Text style={styles.secondaryActionText}>المتابعة كضيف</Text>
+                </Pressable>
               </View>
 
               {formMessage && (
@@ -1981,6 +2059,39 @@ export default function LoginScreen() {
             </View>
           )}
 
+          {step === 'email' && (
+            <View style={styles.formContent}>
+              <View style={styles.authFormSection}>
+                <Text style={styles.authFormTitle}>{sentTo ? 'راجع بريدك الإلكتروني' : 'البريد الإلكتروني'}</Text>
+                <Text style={styles.authFormDescription}>
+                  {sentTo ? 'أدخل رمز التحقق المرسل إلى ' + sentTo
+                    : linking ? 'اربط بريدك بحساب الضيف علشان تحتفظ بطلباتك'
+                    : 'هنبعتلك رسالة تحقق للدخول بدون كلمة مرور'}
+                </Text>
+                <TextInput key={sentTo || 'address'} autoFocus editable={!isSubmitting}
+                  accessibilityLabel={sentTo ? 'رمز البريد' : 'البريد الإلكتروني'}
+                  keyboardType={sentTo ? 'number-pad' : 'email-address'}
+                  autoCapitalize="none" autoCorrect={false}
+                  maxLength={sentTo ? 10 : 254}
+                  placeholder={sentTo ? 'رمز التحقق' : 'name@example.com'}
+                  value={sentTo ? emailCode : email}
+                  onChangeText={value => sentTo ? setEmailCode(value.replace(/\D/g, '')) : setEmail(value)}
+                  style={{ color: '#191919', fontSize: 16, textAlign: 'center', borderWidth: 1, borderColor: '#DDD', borderRadius: 14, padding: 15, marginVertical: 14 }}
+                />
+                {formMessage && <Text style={styles.errorMessageText}>{formMessage.text}</Text>}
+                <Pressable accessibilityRole="button" disabled={isSubmitting || (!!sentTo && emailCode.length < 6)}
+                  style={styles.primaryButton} onPress={() => void submitEmail()}>
+                  <View style={styles.primaryButtonContent}>
+                    {isSubmitting ? <ActivityIndicator color="white" /> :
+                      <Text style={styles.primaryButtonText}>{sentTo ? 'تأكيد الرمز' : 'إرسال رسالة التحقق'}</Text>}
+                  </View>
+                </Pressable>
+                {sentTo && <Pressable disabled={isSubmitting} style={{ padding: 16 }} onPress={() => {
+                  setEmailCode(''); setSentTo(''); setFormMessage(null);
+                }}><Text style={styles.secondaryActionText}>تعديل البريد أو إعادة الإرسال</Text></Pressable>}
+              </View>
+            </View>
+          )}
           {/* ================================================= */}
           {/* PHONE                                            */}
           {/* ================================================= */}
@@ -2010,7 +2121,7 @@ export default function LoginScreen() {
                     styles.authFormDescription
                   }
                 >
-                  هنرسل لك رمز تحقق مكوّن من 6 أرقام عبر WhatsApp
+                  هنرسل لك رمز تحقق مكوّن من 6 أرقام عبر SMS
                 </Text>
 
                 <View
@@ -2129,7 +2240,7 @@ export default function LoginScreen() {
                         styles.primaryButtonText
                       }
                     >
-                      إرسال الرمز عبر WhatsApp
+                      إرسال الرمز عبر SMS
                     </Text>
 
                     {isSubmitting ? (
@@ -2204,7 +2315,7 @@ export default function LoginScreen() {
                     styles.authFormDescription
                   }
                 >
-                  أرسلنا رمزًا من 6 أرقام عبر WhatsApp إلى{' '}
+                  أرسلنا رمزًا من 6 أرقام عبر SMS إلى{' '}
                   {verifiedPhone
                     ? maskPhone(
                         verifiedPhone,
@@ -2360,7 +2471,7 @@ export default function LoginScreen() {
                       styles.secondaryActionText
                     }
                   >
-                    إعادة إرسال الرمز عبر WhatsApp
+                    إعادة إرسال الرمز عبر SMS
                   </Text>
                 </Pressable>
 
