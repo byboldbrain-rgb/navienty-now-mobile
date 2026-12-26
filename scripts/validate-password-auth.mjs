@@ -11,3 +11,6 @@ assert.match(signup, /user\?\.is_anonymous/);
 assert.match(signup, /email: alias\.data/);
 assert.match(signup, /now_email_verified:false/);
 assert.match(signup, /reserve_mobile_signup/);
+
+assert.match(login, /body: \{ email: address, password, name: name.trim\(\), phone: mobile \}/);
+assert.match(signup, /user_metadata: \{ full_name: fullName, phone \}/);
