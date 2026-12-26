@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Animated, Linking, KeyboardAvoidingView, Platform, Pressable,
+  ActivityIndicator, Animated, KeyboardAvoidingView, Platform, Pressable,
   ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -212,12 +212,6 @@ export default function LoginScreen() {
               } catch { setMessage('تعذّر تسجيل الخروج'); } finally { setBusy(false); }
             }}><Text style={s.link}>تسجيل الخروج</Text></Pressable>}
                 </View>
-                <View style={s.social}>
-                  {social.map(([label, icon, url]) => <Pressable key={label} accessibilityRole="link" accessibilityLabel={label}
-                    style={s.icon} onPress={() => void Linking.openURL(url).catch(() => setMessage('تعذّر فتح الرابط'))}>
-                    <Ionicons name={icon} color={ink} size={23} />
-                  </Pressable>)}
-                </View>
               </View></View>}
           </View>
         </ScrollView>
@@ -226,11 +220,6 @@ export default function LoginScreen() {
   );
 }
 
-const social = [
-  ['Facebook','logo-facebook','https://www.facebook.com/navienty'],
-  ['Instagram','logo-instagram','https://www.instagram.com/navienty'],
-  ['LinkedIn','logo-linkedin','https://www.linkedin.com/company/navienty/'],
-] as const;
 const green = '#00B65A';
 const ink = '#007744';
 const shape = {borderTopRightRadius:28,borderBottomLeftRadius:28};
@@ -250,13 +239,11 @@ const s = StyleSheet.create({
   field:{width:'100%',height:50,borderWidth:2,borderColor:green,borderRadius:11,paddingHorizontal:14,fontWeight:'600',fontSize:15,textAlign:'right',color:'#142821'},
   selected:{borderColor:'#FFF',color:'#FFF'},
   eye:{position:'absolute',left:1,padding:12},
-  footer:{paddingHorizontal:'10%',paddingTop:18},
+  footer:{paddingHorizontal:'10%',paddingTop:18,paddingBottom:6},
   primary:{backgroundColor:green,borderRadius:11,minHeight:49,alignItems:'center',justifyContent:'center',shadowColor:'#142821',shadowOffset:{width:0,height:4},shadowOpacity:0.15,shadowRadius:3,elevation:3},
   primaryText:{fontWeight:'800',fontSize:17,color:'#FFF'},
   hint:{color:'#50625A',fontSize:13,textAlign:'center',lineHeight:21},
   link:{color:ink,fontSize:14,fontWeight:'800',textAlign:'center'},
   switcher:{paddingVertical:14},
   error:{color:'#A92B25',textAlign:'center',marginBottom:12,lineHeight:21},
-  social:{flexDirection:'row',justifyContent:'space-evenly',paddingHorizontal:'13%',paddingVertical:10},
-  icon:{width:44,height:44,alignItems:'center',justifyContent:'center'},
 });
