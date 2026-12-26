@@ -1,7 +1,6 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { supabase } from '../../lib/supabase';
 
 type Account = { points: number; coupons: {code: string; amount: number}[] };
@@ -46,31 +45,26 @@ export default function PurchasePoints({ signedIn, loading, onLogin }: {
   return (
     <View style={{ marginVertical: 16, marginHorizontal: 16 }}>
       <Text style={s.title}>استخدم ووفر</Text>
-      <View style={{ flexDirection: 'row-reverse', direction: 'ltr', gap: 9 }}>
-        {(['points', 'coupons'] as const).map(key => (
-          <Pressable key={key} accessibilityRole="button" style={s.card}
-            disabled={loading}
-            onPress={() => {
-              if (!signedIn) {
-                Alert.alert('استخدم ووفر', 'سجّل دخولك عشان تجمع نقاط مع كل طلب وتستبدلها بقسائم شراء', [
-                  { text: 'بعد كده', style: 'cancel' },
-                  { text: 'تسجيل الدخول', onPress: onLogin },
-                ]);
-                return;
-              }
-              show(key);
-              void refresh();
-            }}>
-            <MaterialCommunityIcons name={key === 'points' ? 'circle-multiple' : 'ticket-percent'}
-              size={30} color={key === 'points' ? '#00894B' : '#F76B13'} />
-            <Text adjustsFontSizeToFit numberOfLines={1} style={s.label}>
-              {!signedIn ? (key === 'points' ? 'نقاطي' : 'قسائمي') : failed ? 'إعادة المحاولة' : !account ? '…' : key === 'points'
-                ? account.points.toLocaleString('en-US') + ' نقطة'
-                : count + (count >= 3 && count <= 10 ? ' قسائم' : ' قسيمة')}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <Pressable accessibilityRole="button" style={s.card}
+        disabled={loading}
+        onPress={() => {
+          if (!signedIn) {
+            Alert.alert('استخدم ووفر', 'سجّل دخولك عشان تجمع نقاط مع كل طلب وتستبدلها بقسائم شراء', [
+              { text: 'بعد كده', style: 'cancel' },
+              { text: 'تسجيل الدخول', onPress: onLogin },
+            ]);
+            return;
+          }
+          show('points');
+          void refresh();
+        }}>
+        <Image source={require('../../assets/images/navienty-gold-coin.webp')}
+          resizeMode="contain" style={{ width: 48, height: 48 }} />
+        <Text adjustsFontSizeToFit numberOfLines={1} style={s.label}>
+          {!signedIn ? 'نقاطي' : failed ? 'إعادة المحاولة' : !account ? '…'
+            : account.points.toLocaleString('en-US') + ' نقطة'}
+        </Text>
+      </Pressable>
       <Modal transparent visible={!!panel} animationType="slide" onRequestClose={() => show(null)}>
         <View style={{ flex: 1, justifyContent: 'center', backgroundColor: '#0006', padding: 20 }}>
           <ScrollView keyboardShouldPersistTaps="handled" style={s.sheet} contentContainerStyle={{ padding: 20, gap: 14 }}>
@@ -80,6 +74,11 @@ export default function PurchasePoints({ signedIn, loading, onLogin }: {
             : panel === 'points' ? <>
               <Text style={s.copy}>رصيدك {account.points} نقطة • متاح {max} ج.م</Text>
               <Text style={s.copy}>بتكسب نقطة لكل ٠٫٦٤٤ جنيه من صافي المنتجات بعد التسليم. كل ٤٠ نقطة بجنيه للشراء داخل التطبيق.</Text>
+              {count > 0 && (
+                <Pressable accessibilityRole="button" onPress={() => show('coupons')}>
+                  <Text style={s.field}>قسائمي ({count})</Text>
+                </Pressable>
+              )}
               {max > 0 ? <>
                 <TextInput style={s.field} keyboardType="number-pad" placeholder="قيمة القسيمة بالجنيه" value={amount}
                   onChangeText={t => setAmount(t.replace(/[٠-٩]/g, d => String(d.charCodeAt(0)-1632)).replace(/[^0-9]/g,''))} />
@@ -108,7 +107,7 @@ export default function PurchasePoints({ signedIn, loading, onLogin }: {
 
 const s = StyleSheet.create({
   title: { textAlign: 'right', fontSize: 20, fontWeight: '800', color: '#191919', marginBottom: 12 },
-  card: { flex: 1, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 9, borderWidth: 1, borderColor: '#E3E3E3', borderRadius: 16, minHeight: 64, paddingHorizontal: 10, backgroundColor: 'white' },
+  card: { width: '100%', direction: 'ltr', flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 9, borderWidth: 1, borderColor: '#E3E3E3', borderRadius: 16, minHeight: 64, paddingHorizontal: 10, backgroundColor: 'white' },
   label: { flexShrink: 1, fontWeight: '700', fontSize: 16, color: '#191919', writingDirection: 'rtl' },
   sheet: { maxHeight: '75%', flexGrow: 0, borderRadius: 22, backgroundColor: 'white' },
   copy: { textAlign: 'right', fontSize: 15, lineHeight: 23, color: '#333' },
