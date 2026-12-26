@@ -1225,6 +1225,7 @@ function StoreCartScreen() {
     () => getCartSubtotal(items),
     [items],
   );
+  const [spinError, setSpinError] = useState<string | null>(null);
   const points = usePurchasePoints(!!storeId);
   const exchangeLock = useRef(false);
   const anchorSubtotal = getCartSubtotal(
