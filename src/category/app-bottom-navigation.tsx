@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { usePathname, useRouter } from 'expo-router';
 import {
   Pressable,
   StyleSheet,
@@ -501,6 +501,7 @@ export default function AppBottomNavigation({
   const resolving = status === 'loading' && isSignedIn === undefined;
   const member = status === 'loading' ? isSignedIn : status === 'signedIn';
 
+  const pathname = usePathname();
   const router =
     useRouter();
 
@@ -647,7 +648,7 @@ export default function AppBottomNavigation({
                 ]}
                 onPress={() => {
                   if (
-                    active && tab.route !== '/login'
+                    active && (tab.route !== '/login' || pathname === '/login')
                   ) {
                     return;
                   }
