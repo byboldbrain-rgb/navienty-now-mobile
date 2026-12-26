@@ -1,5 +1,6 @@
 import {
   Stack,
+  useRouter,
   type ErrorBoundaryProps,
 } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -43,6 +44,7 @@ import {
   recordStartupTimingOnce,
 } from '../services/startup-performance-service';
 import { useCartStore } from '../store/cart-store';
+import { supabase } from '../lib/supabase';
 import { useCustomerStore } from '../store/customer-store';
 import { useOrdersStore } from '../store/orders-store';
 import { NAVIENTY_NOW_COLORS } from '../theme/navienty-now-theme';
@@ -1300,6 +1302,7 @@ export default function RootLayout() {
           )}
 
           {authBootstrapFinished && <OrderRealtimeBridge />}
+          {authBootstrapFinished && !showBootstrapScreen && <ResumeContactSetup />}
 
           <PaymentProofRouteBridge />
 
@@ -1617,3 +1620,23 @@ const styles =
         '800',
     },
   });
+function ResumeContactSetup() {
+  const router = useRouter();
+  useEffect(() => {
+    let active = true;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event !== 'INITIAL_SESSION' || !session?.user.app_metadata.now_password) return;
+      const id = session.user.id;
+      setTimeout(async () => {
+        if (!active) return;
+        try {
+          const { data, error } = await supabase.rpc('my_mobile_contact');
+          if (!active || error || (await supabase.auth.getSession()).data.session?.user.id !== id) return;
+          if (!data?.name || !data?.phone) router.replace('/login');
+        } catch { /* Do not block offline browsing. */ }
+      }, 0);
+    });
+    return () => { active = false; subscription.unsubscribe(); };
+  }, [router]);
+  return null;
+}
