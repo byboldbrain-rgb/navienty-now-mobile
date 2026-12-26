@@ -2,14 +2,20 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Animated, KeyboardAvoidingView, Platform, Pressable,
-  ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps,
+  ActivityIndicator, Animated, Image, KeyboardAvoidingView, Platform, Pressable,
+  ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type TextInputProps,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
+import AppBottomNavigation from '../category/app-bottom-navigation';
+import { NAVIENTY_NOW_LAYOUT } from '../theme/navienty-now-theme';
+import { useDatabaseFirstArtworkSource } from '../hooks/use-database-first-artwork';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthSession } from '../hooks/use-auth-session';
 import { supabase } from '../lib/supabase';
 import { ensureAppSession } from '../services/anonymous-auth-service';
 import { useCustomerStore } from '../store/customer-store';
+
+const hero = require('../assets/images/navienty-now-auth-hero.png');
 
 function egyptPhone(input: string) {
   const digits = input.replace(/[٠-٩]/g, d => String(d.charCodeAt(0)-1632))
@@ -19,6 +25,12 @@ function egyptPhone(input: string) {
 
 export default function LoginScreen() {
   const router = useRouter();
+  const { bottom } = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const scale = Math.min(1.08, Math.max(0.64, width / 591));
+  const artwork = useDatabaseFirstArtworkSource(
+    'src/assets/images/navienty-now-auth-hero.png', hero, { timeoutMs: 2500 },
+  );
   const params = useLocalSearchParams<{ returnTo?: string; storeId?: string }>();
   const auth = useAuthSession();
   const user = auth.status === 'signedIn' ? auth.session.user : null;
@@ -160,15 +172,20 @@ export default function LoginScreen() {
   }
 
   return (
-    <SafeAreaView style={s.page}>
+    <SafeAreaView edges={['top']} style={s.page}>
       <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
-          <View style={s.top}>
-            {!user && <Pressable accessibilityLabel="رجوع" accessibilityRole="button" disabled={busy}
-              style={s.back} onPress={() => router.canGoBack() ? router.back() : router.replace('/')}>
-              <Ionicons name="arrow-back" size={22} color="#18221E" />
+          <View style={[s.top, { height: 500 * scale }]}>
+            <Image accessibilityLabel="Navienty Now" resizeMode="cover" fadeDuration={0}
+              source={artwork.source ?? hero} onError={artwork.onError} style={s.hero} />
+            <Svg style={s.wave} width="100%" height={50 * scale} viewBox="0 0 591 50" preserveAspectRatio="none" pointerEvents="none">
+              <Path d="M0 17 C37 16 69 15 102 17 C141 19 174 21 208 21 C246 21 280 18 314 17 C351 16 387 18 421 19 C461 21 499 20 534 18 C552 17 571 17 591 18 L591 50 L0 50 Z" fill="#FFF" />
+            </Svg>
+            {!user && <Pressable accessibilityLabel="رجوع" accessibilityRole="button" disabled={busy} hitSlop={10}
+              style={[s.back,{right:25*scale,top:20*scale,width:60*scale,height:60*scale}]}
+              onPress={() => router.canGoBack() ? router.back() : router.replace('/')}>
+              <Ionicons name="arrow-forward" size={30*scale} color="#18221E" />
             </Pressable>}
-            <Text style={s.brand}>navienty <Text style={{color:green}}>now</Text></Text>
           </View>
           <View style={s.center}>
             {loading ? <ActivityIndicator color={green} /> :
@@ -216,6 +233,8 @@ export default function LoginScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      <View style={{height: NAVIENTY_NOW_LAYOUT.bottomNavigationHeight + Math.max(bottom, 8)}} />
+      <AppBottomNavigation activeTab="account" isSignedIn={!!user} />
     </SafeAreaView>
   );
 }
@@ -224,12 +243,13 @@ const green = '#00B65A';
 const ink = '#007744';
 const shape = {borderTopRightRadius:28,borderBottomLeftRadius:28};
 const s = StyleSheet.create({
-  page:{flex:1,backgroundColor:'#FCFCFD'},
-  body:{flexGrow:1},
-  top:{height:62,alignItems:'center',justifyContent:'center',backgroundColor:'#F7F7F7',borderBottomWidth:1,borderColor:'#E6E8E7'},
-  brand:{fontSize:24,fontWeight:'900',letterSpacing:-1,color:'#172E25',writingDirection:'ltr'},
-  back:{position:'absolute',left:12,width:42,height:42,alignItems:'center',justifyContent:'center'},
-  center:{flexGrow:1,alignItems:'center',justifyContent:'center',paddingVertical:26,paddingHorizontal:19},
+  page:{flex:1,backgroundColor:'#FBF7EF'},
+  body:{flexGrow:1,backgroundColor:'#FFF'},
+  top:{backgroundColor:'#FBF7EF'},
+  hero:{width:'100%',height:'100%'},
+  wave:{position:'absolute',bottom:-1,left:0},
+  back:{position:'absolute',borderRadius:999,backgroundColor:'#FFF',borderColor:'#DEDFE0',borderWidth:1,alignItems:'center',justifyContent:'center'},
+  center:{flexGrow:1,alignItems:'center',paddingTop:12,paddingBottom:22,paddingHorizontal:19},
   shadow:{...shape,width:'100%',maxWidth:360,backgroundColor:ink,paddingLeft:8,shadowColor:'#000',shadowOpacity:0.16,shadowOffset:{width:-2,height:6},shadowRadius:7,elevation:5},
   panel:{...shape,backgroundColor:'white',borderWidth:2,borderColor:ink,overflow:'hidden'},
   band:{position:'absolute',top:0,left:0,right:0,height:72,backgroundColor:green},
