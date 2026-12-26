@@ -16,6 +16,13 @@ Deno.serve(async req => {
     const password = input.password
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length>254 || email.endsWith('.invalid') ||
       typeof password !== 'string' || password.length<8 || new TextEncoder().encode(password).length>72) return reply(400,'invalid_input')
+    // Older builds submit contact details separately.
+    const hasContact = 'name' in input || 'phone' in input
+    const fullName = typeof input.name === 'string' ? input.name.trim() : ''
+    const phone = typeof input.phone === 'string' ? input.phone : ''
+    if (hasContact && (fullName.length < 2 || fullName.length > 80 || !/^01[0125]\d{8}$/.test(phone))) {
+      return reply(400,'invalid_contact')
+    }
     const limit = await admin.rpc('reserve_mobile_signup',{p_guest:user.id,p_ip:req.headers.get('x-forwarded-for')?.split(',').pop()?.trim() ?? ''})
     if (limit.error) return reply(503,'unavailable')
     if (!limit.data) return reply(429,'rate_limit')
@@ -24,6 +31,7 @@ Deno.serve(async req => {
     // Only the internal, non-deliverable identifier is auto-confirmed.
     const result = await admin.auth.admin.createUser({
       email: alias.data, password, email_confirm:true,
+      ...(hasContact ? { user_metadata: { full_name: fullName, phone } } : {}),
       app_metadata:{now_password:true,now_signup_email:email,now_email_verified:false}
     })
     if (result.error) return reply(result.error.status === 422 ? 422 : 400,'signup_failed')
