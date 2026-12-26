@@ -1381,7 +1381,7 @@ export default function LoginScreen() {
         error,
       } =
         linking
-          ? await supabase.auth.updateUser({ phone: normalizedPhone }, { channel: 'whatsapp' })
+          ? await supabase.auth.updateUser({ phone: normalizedPhone })
           : await supabase.auth
           .signInWithOtp({
             phone:
@@ -1389,7 +1389,7 @@ export default function LoginScreen() {
 
             options: {
               channel:
-                'whatsapp',
+                'sms',
 
               shouldCreateUser: authState.status !== 'anonymous',
             },
@@ -1412,7 +1412,7 @@ export default function LoginScreen() {
           'success',
 
         text:
-          'تم إرسال رمز التحقق إليك عبر WhatsApp.',
+          'تم إرسال رمز التحقق إليك عبر SMS.',
       });
     } catch (error) {
       setFormMessage({
@@ -1423,7 +1423,7 @@ export default function LoginScreen() {
           error instanceof
           Error
             ? error.message
-            : 'تعذر إرسال رمز التحقق عبر WhatsApp.',
+            : 'تعذر إرسال رمز التحقق عبر SMS.',
       });
     } finally {
       setIsSubmitting(
@@ -2121,7 +2121,7 @@ export default function LoginScreen() {
                     styles.authFormDescription
                   }
                 >
-                  هنرسل لك رمز تحقق مكوّن من 6 أرقام عبر WhatsApp
+                  هنرسل لك رمز تحقق مكوّن من 6 أرقام عبر SMS
                 </Text>
 
                 <View
@@ -2240,7 +2240,7 @@ export default function LoginScreen() {
                         styles.primaryButtonText
                       }
                     >
-                      إرسال الرمز عبر WhatsApp
+                      إرسال الرمز عبر SMS
                     </Text>
 
                     {isSubmitting ? (
@@ -2315,7 +2315,7 @@ export default function LoginScreen() {
                     styles.authFormDescription
                   }
                 >
-                  أرسلنا رمزًا من 6 أرقام عبر WhatsApp إلى{' '}
+                  أرسلنا رمزًا من 6 أرقام عبر SMS إلى{' '}
                   {verifiedPhone
                     ? maskPhone(
                         verifiedPhone,
@@ -2471,7 +2471,7 @@ export default function LoginScreen() {
                       styles.secondaryActionText
                     }
                   >
-                    إعادة إرسال الرمز عبر WhatsApp
+                    إعادة إرسال الرمز عبر SMS
                   </Text>
                 </Pressable>
 
