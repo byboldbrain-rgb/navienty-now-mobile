@@ -148,12 +148,6 @@ export default function LoginScreen() {
   const navHeight = NAVIENTY_NOW_LAYOUT.bottomNavigationHeight + Math.max(bottom, 8);
   const small = height - top - navHeight < 620;
   const heroHeight = Math.min(width * (compact ? 0.66 : 0.77), height * (compact ? 0.32 : 0.37), 370);
-  const onBack = () => {
-    Keyboard.dismiss();
-    if (signup) switchForm();
-    else if (router.canGoBack()) router.back();
-    else router.replace('/');
-  };
 
   function switchForm() {
     Keyboard.dismiss();
@@ -204,12 +198,6 @@ export default function LoginScreen() {
             <Svg style={s.wave} width="100%" height={Math.min(46,width*0.106)} viewBox="0 0 393 42" preserveAspectRatio="none" pointerEvents="none">
               <Path d="M0 24 Q76 54 194 23 T393 4 V42 H0 Z" fill="#FFFFFF" />
             </Svg>
-            {!user && (
-              <Pressable accessibilityRole="button" accessibilityLabel="رجوع" disabled={busy}
-                onPress={onBack} style={[s.back,{ top:top+8 }]}>
-                <Ionicons name="chevron-forward" size={23} color="#121715" />
-              </Pressable>
-            )}
           </View>
           {loading ? <ActivityIndicator color={green} style={{marginTop:32}} /> : (
             <View style={[s.content,{paddingTop:small?8:16}]}>
@@ -268,8 +256,6 @@ const s = StyleSheet.create({
   page:{flex:1,backgroundColor:'#FFF'},
   hero:{backgroundColor:'#FAE6CC',overflow:'hidden'},
   wave:{position:'absolute',bottom:-1,left:0},
-  back:{position:'absolute',right:16,width:44,height:44,alignItems:'center',justifyContent:'center',
-    borderRadius:22,backgroundColor:'white',shadowColor:'#30220D',shadowOpacity:0.1,shadowRadius:6,shadowOffset:{width:0,height:2},elevation:2},
   content:{width:'100%',maxWidth:500,alignSelf:'center',paddingHorizontal:18,paddingBottom:10},
   title:{fontSize:30,fontWeight:'800',textAlign:'right',color:'#101414',writingDirection:'rtl'},
   subtitle:{fontSize:16,lineHeight:24,marginTop:8,textAlign:'right',color:'#686F74',writingDirection:'rtl'},
