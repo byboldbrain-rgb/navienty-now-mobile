@@ -3,6 +3,7 @@ import {
   Ionicons,
 } from '@expo/vector-icons';
 import * as AppleAuthentication from 'expo-apple-authentication';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { makeRedirectUri } from 'expo-auth-session';
 import * as QueryParams from 'expo-auth-session/build/QueryParams';
 import * as Crypto from 'expo-crypto';
@@ -874,8 +875,9 @@ export default function LoginScreen() {
     useMemo(
       () =>
         makeRedirectUri({
-          scheme:
-            'navientynow',
+          scheme: Constants.expoConfig?.scheme === 'navientynow-dev'
+            ? 'navientynow-dev'
+            : 'navientynow',
 
           path:
             'auth/callback',
@@ -1022,6 +1024,14 @@ export default function LoginScreen() {
         url,
       );
 
+    if (linking && (
+      ['identity_already_exists', 'email_exists', 'user_already_exists'].includes(String(errorCode)) ||
+      /already (?:been )?registered|identity already exists/i.test(String(params.error_description ?? ''))
+    )) {
+      setLinkGuest(false);
+      throw new Error('الإيميل ده مسجّل قبل كده. اضغط تاني على نفس طريقة الدخول لفتح حسابك الموجود. بيانات الضيف مش هتندمج تلقائيًا.');
+    }
+
     if (errorCode) {
       throw new Error(
         String(
@@ -1116,6 +1126,15 @@ export default function LoginScreen() {
     setFormMessage(null);
 
     try {
+      if (!(provider === 'apple' && Platform.OS === 'ios') &&
+          (Constants.executionEnvironment === ExecutionEnvironment.StoreClient ||
+           /^exps?:/.test(redirectTo))) {
+        setFormMessage({
+          type: 'error',
+          text: 'تسجيل الدخول بالطريقة دي محتاج نسخة Navienty Now المثبّتة أو Development Build. في Expo Go استخدم البريد الإلكتروني أو كمّل كضيف.',
+        });
+        return;
+      }
       setSocialProvider(
         provider,
       );
@@ -1316,6 +1335,9 @@ export default function LoginScreen() {
         result.type ===
         'success'
       ) {
+        if (result.url.split(/[?#]/)[0] !== redirectTo.split(/[?#]/)[0]) {
+          throw new Error('رابط الرجوع غير صحيح. افتح التطبيق وحاول مرة تانية.');
+        }
         await createSessionFromUrl(
           result.url,
         );
