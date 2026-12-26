@@ -50,8 +50,8 @@ jobs:
       - name: Validate App Store account controls
         run: node scripts/validate-app-store-account-controls.mjs
 
-      - name: Validate social authentication parity
-        run: node scripts/validate-social-auth-parity.mjs
+      - name: Validate password signup and contact setup
+        run: node scripts/validate-password-auth.mjs
 
       - name: Production dependency audit policy
         run: npm run audit:prod
