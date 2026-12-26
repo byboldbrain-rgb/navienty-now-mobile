@@ -1312,6 +1312,10 @@ export default function StoreScreen({
   const storeRating =
     getStoreRating(currentStore);
 
+  const restaurantOptions = isRestaurantCartCategory(currentStore.categorySlug);
+  const startingPrice = selectedProduct ? getProductDisplayPrice(selectedProduct) : 0;
+  const optionTitle = selectedProduct?.variantTitleAr || 'اختر الحجم';
+
   const selectedVariant =
     selectedProduct?.variants.find(
       (variant) =>
@@ -2255,6 +2259,10 @@ export default function StoreScreen({
                     }
                   </Text>
 
+                  {restaurantOptions && selectedProduct.variants.length > 0 && (
+                    <Text style={styles.currentPrice}>من {formatPrice(startingPrice)}</Text>
+                  )}
+
                   {!!selectedProduct.description && (
                     <Text
                       style={
@@ -2285,7 +2293,7 @@ export default function StoreScreen({
                               styles.variantSectionTitle
                             }
                           >
-                            اختر الحجم
+                            {optionTitle}
                           </Text>
 
                           <Text
@@ -2323,6 +2331,7 @@ export default function StoreScreen({
                               selectedVariantId ===
                               variant.id;
 
+                            const extra = (Math.round(variant.price * 100) - Math.round(startingPrice * 100)) / 100;
                             const variantCurrency =
                               currencySymbol === 'EGP'
                                 ? 'ج.م'
@@ -2372,16 +2381,13 @@ export default function StoreScreen({
                                     )}
                                   </View>
 
-                                  <Text
-                                    style={
-                                      styles.variantPrice
-                                    }
-                                    numberOfLines={1}
-                                  >
-                                    {`(+${Number(
-                                      variant.price,
-                                    ).toFixed(2)} ${variantCurrency})`}
-                                  </Text>
+                                  {(!restaurantOptions || extra > 0) && (
+                                    <Text style={styles.variantPrice} numberOfLines={1}>
+                                      {restaurantOptions
+                                        ? `+${extra} ${variantCurrency}`
+                                        : `(+${Number(variant.price).toFixed(2)} ${variantCurrency})`}
+                                    </Text>
+                                  )}
                                 </View>
 
                                 <Text
@@ -2421,8 +2427,7 @@ export default function StoreScreen({
                       styles.productModalRequiredHint
                     }
                   >
-                    اختر الحجم لإضافة
-                    المنتج
+                    {optionTitle} لإضافة المنتج
                   </Text>
                 )}
 

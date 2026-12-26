@@ -193,6 +193,7 @@ export type CatalogProduct = {
   sku: string | null;
   barcode: string | null;
 
+  variantTitleAr?: string | null;
   unitLabelAr:
     | string
     | null;
@@ -573,6 +574,7 @@ type RawCatalogProduct = {
     | string
     | null;
 
+  variant_title_ar?: string | null;
   unit_label_ar:
     | string
     | null;
@@ -984,6 +986,7 @@ function mapCatalogProduct(
     barcode:
       product.barcode,
 
+    variantTitleAr: product.variant_title_ar?.trim() || null,
     unitLabelAr:
       product.unit_label_ar,
 
