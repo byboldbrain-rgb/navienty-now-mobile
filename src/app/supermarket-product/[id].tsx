@@ -1,3 +1,4 @@
+import { PRODUCT_HERO } from '../../config/product-hero';
 import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -312,7 +313,7 @@ export default function ProductDetailScreen() {
   const requestedVariant = param(params.variantId);
   const { width: windowWidth } = useWindowDimensions();
   const pageWidth = Math.min(windowWidth, MAX_PAGE_WIDTH);
-  const heroHeight = Math.min(490, Math.max(330, pageWidth * 1.08));
+  const heroHeight = PRODUCT_HERO.height;
   const recommendationCardWidth = Math.min(190, Math.max(146, pageWidth * 0.41));
   const savedAreaId = useCustomerStore(state => state.locationServiceAreaId);
   const insets = useSafeAreaInsets();
@@ -681,7 +682,7 @@ export default function ProductDetailScreen() {
                       <ExpoImage
                         key={`${product.id}-${index}`}
                         source={{ uri }}
-                        contentFit="contain"
+                        contentFit={PRODUCT_HERO.contentFit}
                         cachePolicy="memory-disk"
                         transition={150}
                         style={{ width: pageWidth, height: heroHeight }}
@@ -882,7 +883,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, alignSelf: 'center', maxWidth: MAX_PAGE_WIDTH, backgroundColor: '#FFFFFF' },
   scroll: { flex: 1, backgroundColor: '#FFFFFF' },
   scrollContent: { paddingBottom: 24 },
-  hero: { position: 'relative', backgroundColor: PRODUCT_BG, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  hero: { position: 'relative', backgroundColor: PRODUCT_HERO.backgroundColor, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   emoji: { fontSize: 100 },
   header: {
     alignItems: 'center',

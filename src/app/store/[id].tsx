@@ -1,3 +1,4 @@
+import { PRODUCT_HERO } from '../../config/product-hero';
 import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
 import {
@@ -2178,7 +2179,7 @@ export default function StoreScreen({
                   ) ? (
                     <ExpoImage
                       cachePolicy="memory-disk"
-                      contentFit="cover"
+                      contentFit={PRODUCT_HERO.contentFit}
                       priority="high"
                       recyclingKey={`product-modal-${selectedProduct.id}`}
                       source={{
@@ -3368,8 +3369,8 @@ const styles = StyleSheet.create({
 
   productModalHero: {
     direction: 'ltr',
-    backgroundColor: '#f4f4f4',
-    height: 270,
+    backgroundColor: PRODUCT_HERO.backgroundColor,
+    height: PRODUCT_HERO.height,
     overflow: 'hidden',
     position: 'relative',
   },
