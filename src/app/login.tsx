@@ -95,7 +95,7 @@ export default function LoginScreen() {
         return;
       }
       const guest = await ensureAppSession();
-      if (!guest.is_anonymous) return;
+      if (!guest.user.is_anonymous) return;
       if (signup) {
         const { error } = await supabase.functions.invoke('now-password-signup', {
           body: { email: address, password },
