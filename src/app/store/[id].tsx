@@ -2259,10 +2259,6 @@ export default function StoreScreen({
                     }
                   </Text>
 
-                  {restaurantOptions && selectedProduct.variants.length > 0 && (
-                    <Text style={styles.currentPrice}>من {formatPrice(startingPrice)}</Text>
-                  )}
-
                   {!!selectedProduct.description && (
                     <Text
                       style={
@@ -3371,6 +3367,7 @@ const styles = StyleSheet.create({
   },
 
   productModalHero: {
+    direction: 'ltr',
     backgroundColor: '#f4f4f4',
     height: 270,
     overflow: 'hidden',
@@ -3398,7 +3395,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     height: 44,
     justifyContent: 'center',
-    left: 22,
+    end: 22,
     position: 'absolute',
     shadowColor: '#000000',
     shadowOffset: {
@@ -3427,8 +3424,8 @@ const styles = StyleSheet.create({
 
   productModalDescription: {
     color: '#7a7a7a',
-    fontSize: 12,
-    lineHeight: 18,
+    fontSize: 14,
+    lineHeight: 21,
     marginTop: 7,
     textAlign: 'right',
   },
