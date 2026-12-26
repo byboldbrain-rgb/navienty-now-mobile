@@ -6,7 +6,11 @@ import { supabase } from '../../lib/supabase';
 
 type Account = { points: number; coupons: {code: string; amount: number}[] };
 
-export default function PurchasePoints() {
+export default function PurchasePoints({ signedIn, loading, onLogin }: {
+  signedIn: boolean;
+  loading: boolean;
+  onLogin: () => void;
+}) {
   const [account, setAccount] = useState<Account | null>(null);
   const [panel, show] = useState<'points' | 'coupons' | null>(null);
   const [amount, setAmount] = useState('');
@@ -14,7 +18,7 @@ export default function PurchasePoints() {
   const [failed, setFailed] = useState(false);
   const pending = useRef(false);
   const refresh = useCallback(async (value = 0) => {
-    if (pending.current) return;
+    if (!signedIn || pending.current) return;
     pending.current = true;
     setBusy(true);
     try {
@@ -33,7 +37,7 @@ export default function PurchasePoints() {
       pending.current = false;
       setBusy(false);
     }
-  }, []);
+  }, [signedIn]);
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
   const max = Math.floor((account?.points ?? 0) / 40);
   const value = Number(amount);
@@ -45,11 +49,22 @@ export default function PurchasePoints() {
       <View style={{ flexDirection: 'row-reverse', direction: 'ltr', gap: 9 }}>
         {(['points', 'coupons'] as const).map(key => (
           <Pressable key={key} accessibilityRole="button" style={s.card}
-            onPress={() => { show(key); void refresh(); }}>
+            disabled={loading}
+            onPress={() => {
+              if (!signedIn) {
+                Alert.alert('استخدم ووفر', 'سجّل دخولك عشان تجمع نقاط مع كل طلب وتستبدلها بقسائم شراء', [
+                  { text: 'بعد كده', style: 'cancel' },
+                  { text: 'تسجيل الدخول', onPress: onLogin },
+                ]);
+                return;
+              }
+              show(key);
+              void refresh();
+            }}>
             <MaterialCommunityIcons name={key === 'points' ? 'circle-multiple' : 'ticket-percent'}
               size={30} color={key === 'points' ? '#00894B' : '#F76B13'} />
             <Text adjustsFontSizeToFit numberOfLines={1} style={s.label}>
-              {failed ? 'إعادة المحاولة' : !account ? '…' : key === 'points'
+              {!signedIn ? (key === 'points' ? 'نقاطي' : 'قسائمي') : failed ? 'إعادة المحاولة' : !account ? '…' : key === 'points'
                 ? account.points.toLocaleString('en-US') + ' نقطة'
                 : count + (count >= 3 && count <= 10 ? ' قسائم' : ' قسيمة')}
             </Text>
