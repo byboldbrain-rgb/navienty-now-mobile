@@ -674,6 +674,13 @@ export default function HomeScreen() {
             onPressCategory={openCategory}
           />
 
+          <PurchasePoints
+            key={isSignedIn ? currentUserId : 'guest'}
+            signedIn={isSignedIn}
+            loading={authState.status === 'loading'}
+            onLogin={() => router.push('/login')}
+          />
+
           {activeOrders.length > 0 ? (
             <ScrollView
               horizontal
@@ -714,10 +721,6 @@ export default function HomeScreen() {
                 />
               ))}
             </ScrollView>
-          ) : null}
-
-          {authState.status === 'signedIn' && currentUserId ? (
-            <PurchasePoints key={currentUserId} />
           ) : null}
 
           {recentDeliveredOrders.length >
