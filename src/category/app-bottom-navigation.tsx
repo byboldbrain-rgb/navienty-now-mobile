@@ -17,6 +17,7 @@ import {
   selectCartItemCount,
   useCartStore,
 } from '../store/cart-store';
+import { useAuthSession } from '../hooks/use-auth-session';
 import { useOrdersStore } from '../store/orders-store';
 import {
   NAVIENTY_NOW_COLORS,
@@ -32,12 +33,6 @@ type MainTab =
 type AppBottomNavigationProps = {
   activeTab: MainTab;
 
-  /**
-   * نحتفظ به فقط للتوافق مع الشاشات القديمة
-   * التي ما زالت تمرر isSignedIn.
-   *
-   * لا يتم استخدامه في اسم تبويب الحساب.
-   */
   isSignedIn?: boolean;
 };
 
@@ -52,6 +47,7 @@ type TabDefinition = {
     | '/'
     | '/orders'
     | '/cart'
+    | '/login'
     | '/account';
 
   badgeCount: number;
@@ -81,17 +77,6 @@ const ACTIVE_COLOR =
 
 const BADGE_BACKGROUND =
   '#E5484D';
-
-/**
- * اسم الحساب ثابت دائمًا.
- *
- * لا نستخدم isSignedIn لتغيير الاسم.
- */
-const ACCOUNT_LABEL =
-  'حسابي';
-
-const ACCOUNT_ACCESSIBILITY_LABEL =
-  'الانتقال إلى حسابي';
 
 const ICON_SIZES: Record<
   MainTab,
@@ -510,7 +495,12 @@ function TabIcon({
 
 export default function AppBottomNavigation({
   activeTab,
+  isSignedIn,
 }: AppBottomNavigationProps) {
+  const { status } = useAuthSession();
+  const resolving = status === 'loading' && isSignedIn === undefined;
+  const member = status === 'loading' ? isSignedIn : status === 'signedIn';
+
   const router =
     useRouter();
 
@@ -586,14 +576,11 @@ export default function AppBottomNavigation({
           key:
             'account',
 
-          label:
-            ACCOUNT_LABEL,
-
-          accessibilityLabel:
-            ACCOUNT_ACCESSIBILITY_LABEL,
-
-          route:
-            '/account',
+          label: resolving ? '…' : member ? 'حسابي' : 'تسجيل الدخول',
+          accessibilityLabel: resolving
+            ? 'جارٍ التحقق من الحساب'
+            : member ? 'الانتقال إلى حسابي' : 'تسجيل الدخول',
+          route: member ? '/account' : '/login',
 
           badgeCount:
             0,
@@ -628,24 +615,7 @@ export default function AppBottomNavigation({
               tab.key ===
               activeTab;
 
-            /**
-             * حماية إضافية:
-             *
-             * حتى لو تم تغيير label الخاص بالحساب
-             * بالخطأ داخل tabs مستقبلاً،
-             * سيتم عرض "حسابي" هنا دائمًا.
-             */
-            const displayedLabel =
-              tab.key ===
-              'account'
-                ? ACCOUNT_LABEL
-                : tab.label;
-
-            const displayedAccessibilityLabel =
-              tab.key ===
-              'account'
-                ? ACCOUNT_ACCESSIBILITY_LABEL
-                : tab.accessibilityLabel;
+            const disabled = tab.key === 'account' && resolving;
 
             return (
               <Pressable
@@ -653,8 +623,9 @@ export default function AppBottomNavigation({
                   tab.key
                 }
                 accessibilityLabel={
-                  displayedAccessibilityLabel
+                  tab.accessibilityLabel
                 }
+                disabled={disabled}
                 accessibilityRole="tab"
                 accessibilityState={{
                   selected:
@@ -676,7 +647,7 @@ export default function AppBottomNavigation({
                 ]}
                 onPress={() => {
                   if (
-                    active
+                    active && tab.route !== '/login'
                   ) {
                     return;
                   }
@@ -743,6 +714,7 @@ export default function AppBottomNavigation({
                   maxFontSizeMultiplier={
                     1
                   }
+                  adjustsFontSizeToFit
                   numberOfLines={
                     1
                   }
@@ -761,7 +733,7 @@ export default function AppBottomNavigation({
                   ]}
                 >
                   {
-                    displayedLabel
+                    tab.label
                   }
                 </Text>
               </Pressable>
