@@ -716,16 +716,16 @@ export default function ProductDetailScreen() {
                     <Ionicons name="chevron-back" size={15} color={GREEN} />
                   </Pressable>
                 ) : null}
-                <Text style={[styles.productTitle, productText.productTitle]}>{product.name}</Text>
+                <Text style={[styles.productTitle, hasChoices ? productText.productTitle : productText.simpleTitle]}>{product.name}</Text>
                 {hasChoices && product.unitLabelAr ? (
                   <Text style={[styles.unitLine, productText.unitLine]}>{product.unitLabelAr}</Text>
                 ) : null}
                 {description ? (
                   <View style={styles.descriptionBox}>
-                    <Text style={[styles.description, productText.description]} numberOfLines={descriptionExpanded ? undefined : 3}>
+                    <Text style={[styles.description, hasChoices ? productText.description : productText.simpleDescription]} numberOfLines={hasChoices && !descriptionExpanded ? 3 : undefined}>
                       {description}
                     </Text>
-                    {descriptionIsLong && (
+                    {hasChoices && descriptionIsLong && (
                       <Pressable hitSlop={8} onPress={() => setDescriptionExpanded(value => !value)}>
                         <Text style={[styles.more, productText.more]}>{descriptionExpanded ? 'عرض أقل' : 'المزيد'}</Text>
                       </Pressable>
@@ -876,6 +876,8 @@ export default function ProductDetailScreen() {
 }
 
 const productText = StyleSheet.create({
+  simpleTitle: { fontSize: 20, lineHeight: 29 },
+  simpleDescription: { fontSize: 16, lineHeight: 25 },
   brandLinkText: { fontSize: 12 },
   productTitle: { fontSize: 16, lineHeight: 23 },
   unitLine: { fontSize: 12 },
