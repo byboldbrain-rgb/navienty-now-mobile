@@ -1,12 +1,12 @@
+import { ProductSheet, useProductPhotoHeight } from '../../components/product-sheet';
 import { PRODUCT_HERO } from '../../config/product-hero';
 import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
-    Platform,
     Pressable,
     ScrollView,
     StyleSheet,
@@ -14,7 +14,7 @@ import {
     useWindowDimensions,
     View,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomActionSlot } from '../../components/cart/bottom-action-provider';
 
 import { supabase } from '../../lib/supabase';
@@ -314,7 +314,7 @@ export default function ProductDetailScreen() {
   const requestedVariant = param(params.variantId);
   const { width: windowWidth } = useWindowDimensions();
   const pageWidth = Math.min(windowWidth, MAX_PAGE_WIDTH);
-  const heroHeight = PRODUCT_HERO.height;
+  const heroHeight = useProductPhotoHeight();
   const recommendationCardWidth = Math.min(190, Math.max(146, pageWidth * 0.41));
   const savedAreaId = useCustomerStore(state => state.locationServiceAreaId);
   const insets = useSafeAreaInsets();
@@ -614,29 +614,12 @@ export default function ProductDetailScreen() {
     });
   };
 
-  const closeButton = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="إغلاق"
-      style={({ pressed }) => [
-        styles.closeButton,
-        Platform.OS === 'android' && { top: Math.max(insets.top, 24) + 12 },
-        pressed && styles.headerButtonPressed,
-      ]}
-      onPress={() => router.back()}
-    >
-      <Ionicons name="close" size={22} color="#242424" />
-    </Pressable>
-  );
-
   return (
-    <SafeAreaView edges={['bottom']} style={styles.root}>
-      <Stack.Screen options={{ headerShown: false, animation: 'slide_from_bottom', gestureEnabled: true }} />
+    <ProductSheet onClose={() => router.canGoBack() ? router.back() : router.replace('/')}>
       <StatusBar style="dark" />
       <View style={[styles.page, { width: pageWidth }]}>
         {loading ? (
           <View style={styles.loadingPanel}>
-            {closeButton}
             <View style={[styles.skeletonHero, { height: heroHeight }]}>
               <ActivityIndicator size="large" color={GREEN} />
             </View>
@@ -648,7 +631,6 @@ export default function ProductDetailScreen() {
           </View>
         ) : failed || !product || !catalog ? (
           <View style={styles.errorPanel}>
-            {closeButton}
             <Ionicons name="cube-outline" size={42} color="#9E9E9E" />
             <Text style={styles.errorTitle}>المنتج غير متاح حاليًا</Text>
             <Text style={styles.errorCaption}>ممكن يكون المنتج اتشال أو فيه مشكلة في الاتصال.</Text>
@@ -700,7 +682,6 @@ export default function ProductDetailScreen() {
                     ))}
                   </View>
                 )}
-                {closeButton}
               </View>
 
               <View style={styles.details}>
@@ -798,10 +779,9 @@ export default function ProductDetailScreen() {
         )}
 
         {/* Always register ownership, including loading: never show the fallback cart here. */}
-        <BottomActionSlot kind="product-purchase" priority={300}>
+        <BottomActionSlot kind="product-purchase" priority={300} />
           {!loading && !failed && product && catalog ? (
             <View pointerEvents="box-none" style={styles.purchaseDock}>
-            {/* Bottom purchase bar: quantity on the left, one green CTA on the right. */}
             <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) } ]}>
               <View style={[styles.footerQuantitySelector, { width: Math.max(116, Math.min(146, Math.round(pageWidth * 0.32))) }]}>
                 <Pressable
@@ -860,9 +840,8 @@ export default function ProductDetailScreen() {
 
             </View>
           ) : null}
-        </BottomActionSlot>
       </View>
-    </SafeAreaView>
+    </ProductSheet>
   );
 }
 
@@ -881,39 +860,11 @@ const productText = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#FFFFFF' },
   page: { flex: 1, alignSelf: 'center', maxWidth: MAX_PAGE_WIDTH, backgroundColor: '#FFFFFF' },
   scroll: { flex: 1, backgroundColor: '#FFFFFF' },
   scrollContent: { paddingBottom: 24 },
   hero: { direction: 'ltr', position: 'relative', backgroundColor: PRODUCT_HERO.backgroundColor, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   emoji: { fontSize: 100 },
-  closeButton: {
-    alignItems: 'center',
-    backgroundColor: '#ffffff',
-    borderColor: 'rgba(0,0,0,0.08)',
-    borderRadius: 22,
-    borderWidth: 1,
-    height: 44,
-    justifyContent: 'center',
-    end: 22,
-    zIndex: 10,
-    position: 'absolute',
-    shadowColor: '#000000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.12,
-    shadowRadius: 5,
-    elevation: 5,
-    top: 50,
-    width: 44,
-  },
-
-  headerButtonPressed: {
-    backgroundColor: '#F7F7F7',
-    transform: [{ scale: 0.97 }],
-  },
   pagination: { flexDirection: 'row', position: 'absolute', bottom: 23, alignSelf: 'center', gap: 6, backgroundColor: 'rgba(40,40,40,0.18)', borderRadius: 30, paddingHorizontal: 10, paddingVertical: 8 },
   pageDot: { width: 6, height: 6, borderRadius: 6, backgroundColor: '#D1D1D1' },
   pageDotActive: { backgroundColor: '#FFFFFF', width: 9 },
@@ -1040,12 +991,11 @@ const styles = StyleSheet.create({
     position: 'absolute', bottom: 0, left: 0, right: 0,
     alignItems: 'center', backgroundColor: 'transparent',
   },
-  // Physical LTR row to match the reference: white stepper (left), green CTA (right).
   footer: {
     width: '100%',
     maxWidth: MAX_PAGE_WIDTH,
     direction: 'ltr',
-    flexDirection: 'row',
+    flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: 10,
     minHeight: 94,
