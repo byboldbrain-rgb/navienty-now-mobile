@@ -1,4 +1,6 @@
 import { Text, VStack } from '@expo/ui/swift-ui';
+import { Asset } from 'expo-asset';
+import { getCachedAppArtworkResolution } from './app-artwork-service';
 import { File, Directory } from 'expo-file-system';
 import { Image as ExpoImage } from 'expo-image';
 import { widgetsDirectory, createLiveActivity } from 'expo-widgets';
@@ -6,7 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { getNotificationPreferences } from './notification-preferences-service';
 
-type Props = { phase: string; logoReady: boolean; id: string; status: string };
+type Props = { store: string; departure: number | null; sample: number; phase: string; logoReady: boolean; id: string; status: string };
 const factory = createLiveActivity<Props>('NavientyOrder', (props: Props) => {
   'widget';
   return {
@@ -55,9 +57,28 @@ async function prepareLogo(id: string, url: string) {
   return true;
 }
 
+const homeBike = require('../assets/images/navienty-now-delivery-bike-transparent.png');
+async function shareBike() {
+  if (!widgetsDirectory) return;
+  const target = new File(widgetsDirectory, 'home-bike.img');
+  const url = getCachedAppArtworkResolution('src/assets/images/navienty-now-delivery-bike-transparent.png').remoteUrl;
+  if (!target.exists) {
+    const asset = await Asset.fromModule(homeBike).downloadAsync();
+    if (asset.localUri) await new File(asset.localUri).copy(target);
+  }
+  if (url?.startsWith('https://') && await ExpoImage.prefetch(url, 'disk')) {
+    const path = await ExpoImage.getCachePathAsync(url);
+    if (path) {
+      const file = new File(path.startsWith('/') ? 'file://' + path : path);
+      if (file.exists && file.size > 0 && file.size < 5000000) await file.copy(target,{overwrite:true});
+    }
+  }
+}
+
 let pending = Promise.resolve();
-export function track(id:string,status:string,logo = '') {
+export function track(id:string,status:string,logo = '',store = '',departedAt?: string | null) {
   const version = epoch;
+  const bike = labels[status] ? shareBike().catch(() => {}) : Promise.resolve();
   const artwork = labels[status] && logo ? prepareLogo(id,logo).catch(() => false) : Promise.resolve(false);
   pending = pending.catch(() => {}).then(async () => {
     const saved = await AsyncStorage.getItem(key(id));
@@ -71,9 +92,10 @@ export function track(id:string,status:string,logo = '') {
     }
     if (!(await getNotificationPreferences()).orderUpdatesEnabled) return stopAll();
     if (version !== epoch) return;
-    const logoReady = await Promise.race([artwork, new Promise<boolean>(resolve => setTimeout(() => resolve(false), 1500))]);
+    const logoReady = await Promise.race([Promise.all([artwork,bike]).then(([ready]) => ready), new Promise<boolean>(resolve => setTimeout(() => resolve(false), 1500))]);
     if (version !== epoch) return;
-    const props = {id,status:labels[status],phase:status.replace(/-/g,'_'),logoReady};
+    const start = Date.parse(departedAt ?? '');
+    const props = {id,store,departure:Number.isFinite(start) ? start / 1000 : null,sample:Date.now()/1000,status:labels[status],phase:status.replace(/-/g,'_'),logoReady};
     const stale = new Date(Date.now()+7200000);
     const activity = current ?? factory.start(props,'navientynow://order-success?id='+id,stale);
     if (current) await activity.update(props,stale);
@@ -81,7 +103,7 @@ export function track(id:string,status:string,logo = '') {
     if (version !== epoch) return;
     const bind = async (token:string) => {
       if (version !== epoch) return;
-      const {error} = await supabase.schema('now').rpc('bind_order_activity',{p_order:id,p_token:token});
+      const {error} = await supabase.schema('now').rpc('bind_order_rider',{p_order:id,p_token:token});
       if (error) console.warn('Activity registration unavailable');
     };
     listeners.get(id)?.remove();

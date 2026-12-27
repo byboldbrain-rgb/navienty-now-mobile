@@ -481,25 +481,25 @@ async function activityJWT(now: number) {
   return cached.jwt;
 }
 
-async function updateActivity(db: ReturnType<typeof getAdminClient>, row: OutboxRow, ended: boolean) {
-  if (!configured || !pem || !team || !keyId || row.data?.delay) return;
-  const {data, error} = await db.schema("now").from("order_live_devices").select("token")
-    .eq("order_id",row.resource_id!).eq("user_id",row.user_id).gt("expires_at",new Date().toISOString());
+async function updateActivity(db: ReturnType<typeof getAdminClient>, row: OutboxRow | null, ended: boolean) {
+  if (!configured || !pem || !team || !keyId || row?.data?.delay) return;
+  const now = Math.floor(Date.now()/1000);
+  const {data,error} = await db.schema("now").rpc("live_order_frames",{p_order:row?.resource_id ?? null});
   if (error) throw error;
   if (!data?.length) return;
-  const now = Math.floor(Date.now()/1000);
   const auth = "bearer "+await activityJWT(now);
-  await Promise.all(data.map(async ({token})=>{
+  await Promise.all(data.map(async ({device:token,oid,owner_id,phase,store,departure}: {device:string;oid:string;owner_id:string;phase:string;store:string|null;departure:number|null})=>{
+    if (row && (row.user_id !== owner_id || phase !== row.data?.status)) return;
     const res = await fetch("https://api.push.apple.com/3/device/"+token,{
       method:"POST",signal:AbortSignal.timeout(5000),
-      headers:{authorization:auth,"apns-push-type":"liveactivity","apns-topic":"com.navienty.now.push-type.liveactivity","apns-priority":"10"},
+      headers:{authorization:auth,"apns-push-type":"liveactivity","apns-topic":"com.navienty.now.push-type.liveactivity","apns-priority":row?"10":"5","apns-expiration":String(now+(row?300:55))},
       body:JSON.stringify({aps:{timestamp:now,event:ended?"end":"update",
-        "content-state":{name:"NavientyOrder",props:JSON.stringify({status:row.title,id:row.resource_id,phase:row.data?.status})},
+        "content-state":{name:"NavientyOrder",props:JSON.stringify({status:row?.title ?? "طلبك في الطريق",id:oid,phase,store,departure,sample:now})},
         ...(ended?{"dismissal-date":now+120}:{"stale-date":now+7200})}})
     });
     await res.text();
     if (res.status===410 || (ended && res.ok)) await db.schema("now").from("order_live_devices").delete().eq("token",token);
-    if (!res.ok) console.warn("Activity rejected",res.status,row.id);
+    if (!res.ok) console.warn("Activity rejected",res.status,oid);
   }));
 }
 
@@ -550,6 +550,7 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  if (!ordersOnly) EdgeRuntime.waitUntil(updateActivity(supabase,null,false).catch(()=>console.warn("Route update failed")));
   const receiptResult = ordersOnly ? {checked:0,disabled:0} : await checkReceipts(supabase);
   subscriptionsDisabled += receiptResult.disabled;
 
