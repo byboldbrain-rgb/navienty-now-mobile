@@ -3278,15 +3278,9 @@ function StoreCartScreen() {
                 ? 'تُحدد حسب الموقع'
                 : quotedDeliveryFee === 0
                   ? 'مجاني'
-                  : formatSummaryAmount(voucherDeliveryFee)}
+                  : formatSummaryAmount(deliveryFee)}
             </Text>
           </View>
-          {extraStoreFee > 0 && (
-            <View style={styles.referenceSummaryRow}>
-              <Text style={styles.referenceSummaryLabel}>توصيل المتاجر الإضافية</Text>
-              <Text style={styles.referenceSummaryValue}>{formatSummaryAmount(extraStoreFee)}</Text>
-            </View>
-          )}
 
           {voucherDiscount > 0 &&
             voucherDiscountTarget ===
