@@ -21,4 +21,4 @@ jobs:
         run: |
           echo '{"expo":{"owner":"navientynows-team","slug":"navienty-now","extra":{"eas":{"projectId":"32043d31-505f-44c7-8496-9bf8c32ba1e1"}}}}' > app.json
           mv app.config.js "$RUNNER_TEMP/"
-          eas build:list --platform android --limit 3 --non-interactive --json | jq -c '.[] | {id,status,buildProfile,createdAt,estimatedWaitTimeLeftSeconds,queuePosition,errorCode:.error.errorCode}'
+          eas build:view 74e18d10-602e-4821-b09b-d27f79505412 --json | jq -c '{id,status,buildProfile,createdAt,updatedAt,buildStartedAt,completedAt,errorCode:.error.errorCode}'
