@@ -1,0 +1,24 @@
+name: Check Android build status
+on:
+  push:
+    branches: [codex/check-fc42896-android]
+permissions:
+  contents: read
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Read build status
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          echo '{"expo":{"owner":"navientynows-team","slug":"navienty-now","extra":{"eas":{"projectId":"32043d31-505f-44c7-8496-9bf8c32ba1e1"}}}}' > app.json
+          mv app.config.js "$RUNNER_TEMP/"
+          eas build:list --platform android --limit 3 --non-interactive --json | jq -c '.[] | {id,status,buildProfile,createdAt,estimatedWaitTimeLeftSeconds,queuePosition,errorCode:.error.errorCode}'
