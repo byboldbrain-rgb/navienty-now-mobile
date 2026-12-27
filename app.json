@@ -80,7 +80,8 @@
       ],
       "expo-font",
       ["expo-widgets", {"enablePushNotifications": true, "widgets": []}],
-      "./plugins/with-order-tracking.js"
+      "./plugins/with-order-tracking.js",
+      "./plugins/with-order-banner.js"
     ],
     "experiments": {
       "typedRoutes": true,

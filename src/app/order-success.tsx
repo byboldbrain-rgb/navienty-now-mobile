@@ -265,6 +265,7 @@ type RawOrderStoreCatalog = {
 };
 
 type ResolvedOrderStoreArtwork = {
+  storeId?: string;
   logoUrl: string;
   coverImageUrl: string;
   categorySlug: string;
@@ -435,14 +436,7 @@ function StoreOrderSuccessScreen() {
       },
     );
 
-  const trackedId = order?.id;
-  const trackedStatus = order?.status;
-  useEffect(() => {
-    if (!trackedId || !trackedStatus || !hasHydrated) return;
-    void import('../services/order-live')
-      .then(m => m.track(trackedId,trackedStatus))
-      .catch(() => {});
-  }, [trackedId, trackedStatus, hasHydrated]);
+
 
   const [
     isRefreshing,
@@ -559,6 +553,7 @@ function StoreOrderSuccessScreen() {
           rawCatalog?.store;
 
         setResolvedStoreArtwork({
+          storeId: order!.storeId,
           logoUrl:
             rawStore
               ?.logo_url
@@ -610,6 +605,16 @@ function StoreOrderSuccessScreen() {
   }, [
     order?.storeId,
   ]);
+
+  const trackedId = order?.id;
+  const trackedStatus = order?.status;
+  const trackedLogo = resolvedStoreArtwork.storeId === order?.storeId ? resolvedStoreArtwork.logoUrl : '';
+  useEffect(() => {
+    if (!trackedId || !trackedStatus || !hasHydrated) return;
+    void import('../services/order-live')
+      .then(m => m.track(trackedId,trackedStatus,trackedLogo))
+      .catch(() => {});
+  }, [trackedId, trackedStatus, trackedLogo, hasHydrated]);
 
   const refreshOrder =
     useCallback(
