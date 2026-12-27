@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
+    Platform,
     Pressable,
     ScrollView,
     StyleSheet,
@@ -314,7 +315,7 @@ export default function ProductDetailScreen() {
   const requestedVariant = param(params.variantId);
   const { width: windowWidth } = useWindowDimensions();
   const pageWidth = Math.min(windowWidth, MAX_PAGE_WIDTH);
-  const heroHeight = useProductPhotoHeight();
+  const sheetPhotoHeight = useProductPhotoHeight();
   const recommendationCardWidth = Math.min(190, Math.max(146, pageWidth * 0.41));
   const savedAreaId = useCustomerStore(state => state.locationServiceAreaId);
   const insets = useSafeAreaInsets();
@@ -327,6 +328,8 @@ export default function ProductDetailScreen() {
   const [catalog, setCatalog] = useState<StoreCatalog | null>(null);
   const [productBrand, setProductBrand] = useState<SupermarketProductBrand | null>(null);
   const [product, setProduct] = useState<CatalogProduct | null>(null);
+  const hasChoices = (product?.variants.length ?? 0) > 1;
+  const heroHeight = hasChoices ? PRODUCT_HERO.height : sheetPhotoHeight;
   const [currency, setCurrency] = useState('EGP');
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -400,7 +403,7 @@ export default function ProductDetailScreen() {
   // accepted orders; it never returns customer or order information.
   // Failure must not block product details or checkout.
   useEffect(() => {
-    if (!product || !catalog || !storeId) return;
+    if (!product || product.variants.length <= 1 || !catalog || !storeId) return;
     let active = true;
     setBoughtTogetherIds([]);
     void supabase.rpc('get_supermarket_bought_together', {
@@ -426,13 +429,14 @@ export default function ProductDetailScreen() {
 
   const catalogProducts = useMemo(() => {
     const map = new Map<string, CatalogProduct>();
+    if (!hasChoices) return map;
     for (const section of catalog?.sections ?? []) {
       for (const item of section.products) {
         if (item.productType !== 'service') map.set(item.id, item);
       }
     }
     return map;
-  }, [catalog]);
+  }, [catalog, hasChoices]);
 
   const frequentlyBought = useMemo(
     () => boughtTogetherIds
@@ -475,7 +479,7 @@ export default function ProductDetailScreen() {
   useEffect(() => {
     let active = true;
     setProductBrand(null);
-    if (!product?.id || !storeId) return () => { active = false; };
+    if (!hasChoices || !product?.id || !storeId) return () => { active = false; };
 
     void getSupermarketProductBrand(storeId, product.id)
       .then(brand => {
@@ -486,7 +490,7 @@ export default function ProductDetailScreen() {
       });
 
     return () => { active = false; };
-  }, [product?.id, storeId]);
+  }, [hasChoices, product?.id, storeId]);
 
   const images = useMemo(() => product ? imagesForProduct(product) : [], [product]);
   const selectedVariant: ProductVariant | null = useMemo(
@@ -614,9 +618,23 @@ export default function ProductDetailScreen() {
     });
   };
 
-  return (
-    <ProductSheet onClose={() => router.canGoBack() ? router.back() : router.replace('/')}>
-      <StatusBar style="dark" />
+  const close = () => router.canGoBack() ? router.back() : router.replace('/');
+  const closeButton = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="إغلاق"
+      style={({ pressed }) => [
+        styles.closeButton,
+        Platform.OS === 'android' && { top: Math.max(insets.top, 24) + 12 },
+        pressed && styles.headerButtonPressed,
+      ]}
+      onPress={close}
+    >
+      <Ionicons name="close" size={22} color="#242424" />
+    </Pressable>
+  );
+
+  const content = (
       <View style={[styles.page, { width: pageWidth }]}>
         {loading ? (
           <View style={styles.loadingPanel}>
@@ -682,10 +700,11 @@ export default function ProductDetailScreen() {
                     ))}
                   </View>
                 )}
+                {hasChoices && closeButton}
               </View>
 
               <View style={styles.details}>
-                {productBrand ? (
+                {hasChoices && productBrand ? (
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`عرض جميع منتجات ${productBrand.name}`}
@@ -698,7 +717,7 @@ export default function ProductDetailScreen() {
                   </Pressable>
                 ) : null}
                 <Text style={[styles.productTitle, productText.productTitle]}>{product.name}</Text>
-                {product.unitLabelAr ? (
+                {hasChoices && product.unitLabelAr ? (
                   <Text style={[styles.unitLine, productText.unitLine]}>{product.unitLabelAr}</Text>
                 ) : null}
                 {description ? (
@@ -747,7 +766,7 @@ export default function ProductDetailScreen() {
 
               </View>
 
-              <View style={styles.recommendationCollection}>
+              {hasChoices && <View style={styles.recommendationCollection}>
                 <RecommendationSection
                   title={frequentlyBought.length ? 'عادةً ما يتم شراؤها مع' : 'قد يعجبك أيضًا'}
                   products={frequentlyBought.length ? frequentlyBought : relatedProducts}
@@ -772,7 +791,7 @@ export default function ProductDetailScreen() {
                   onIncrease={increaseRecommended}
                   onDecrease={decreaseRecommended}
                 />
-              </View>
+              </View>}
             </ScrollView>
 
           </>
@@ -782,7 +801,7 @@ export default function ProductDetailScreen() {
         <BottomActionSlot kind="product-purchase" priority={300} />
           {!loading && !failed && product && catalog ? (
             <View pointerEvents="box-none" style={styles.purchaseDock}>
-            <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) } ]}>
+            <View style={[styles.footer, hasChoices && { flexDirection: 'row' }, { paddingBottom: Math.max(insets.bottom, 12) } ]}>
               <View style={[styles.footerQuantitySelector, { width: Math.max(116, Math.min(146, Math.round(pageWidth * 0.32))) }]}>
                 <Pressable
                   accessibilityRole="button"
@@ -841,6 +860,17 @@ export default function ProductDetailScreen() {
             </View>
           ) : null}
       </View>
+  );
+
+  return hasChoices ? (
+    <View style={{ flex: 1, backgroundColor: 'white' }}>
+      <StatusBar style="dark" />
+      {content}
+    </View>
+  ) : (
+    <ProductSheet onClose={close}>
+      <StatusBar style="dark" />
+      {content}
     </ProductSheet>
   );
 }
@@ -865,6 +895,33 @@ const styles = StyleSheet.create({
   scrollContent: { paddingBottom: 24 },
   hero: { direction: 'ltr', position: 'relative', backgroundColor: PRODUCT_HERO.backgroundColor, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   emoji: { fontSize: 100 },
+  closeButton: {
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderColor: 'rgba(0,0,0,0.08)',
+    borderRadius: 22,
+    borderWidth: 1,
+    height: 44,
+    justifyContent: 'center',
+    end: 22,
+    zIndex: 10,
+    position: 'absolute',
+    shadowColor: '#000000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.12,
+    shadowRadius: 5,
+    elevation: 5,
+    top: 50,
+    width: 44,
+  },
+
+  headerButtonPressed: {
+    backgroundColor: '#F7F7F7',
+    transform: [{ scale: 0.97 }],
+  },
   pagination: { flexDirection: 'row', position: 'absolute', bottom: 23, alignSelf: 'center', gap: 6, backgroundColor: 'rgba(40,40,40,0.18)', borderRadius: 30, paddingHorizontal: 10, paddingVertical: 8 },
   pageDot: { width: 6, height: 6, borderRadius: 6, backgroundColor: '#D1D1D1' },
   pageDotActive: { backgroundColor: '#FFFFFF', width: 9 },
