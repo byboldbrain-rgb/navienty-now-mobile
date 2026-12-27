@@ -1,3 +1,4 @@
+import { orderImageUrl } from '../domain/order-image';
 import { Ionicons } from '@expo/vector-icons';
 import {
   useFocusEffect,
@@ -458,13 +459,8 @@ function StoreOrderSuccessScreen() {
   /*
    * Store artwork.
    *
-   * Priority:
-   *
-   * 1. Real store logo.
-   * 2. Real store cover.
-   * 3. Product image snapshot stored with the order.
-   * 4. Category artwork bundled in the app.
-   * 5. Emoji only as the final fallback.
+   * Restaurants use their logo, then cover. Other services retain
+   * their configured category artwork, as on the home screen.
    *
    * IMPORTANT:
    *
@@ -1019,12 +1015,16 @@ function StoreOrderSuccessScreen() {
           0,
       ) ?? '';
 
-  const remoteStoreImageUrl = [
+  const storeArtworkUrl = [storeLogoUrl, storeCoverImageUrl].find(
+    url => url && !failedStoreImageUrls.includes(url),
+  );
+  const remoteStoreImageUrl = orderImageUrl(
+    imageCategory === 'restaurants',
+    storeArtworkUrl,
     orderStatusImageUrl,
-    storeLogoUrl,
-    storeCoverImageUrl,
+    failedStoreImageUrls,
     orderItemImageUrl,
-  ].find((url) => Boolean(url && !failedStoreImageUrls.includes(url))) ?? '';
+  );
 
   const localStoreArtwork =
     getOrderStoreCategoryArtwork(
@@ -1040,7 +1040,7 @@ function StoreOrderSuccessScreen() {
     localStoreArtwork !==
       null;
 
-  const storeImageResizeMode: 'cover' = 'cover';
+  const storeImageResizeMode = remoteStoreImageUrl === storeLogoUrl ? 'contain' : 'cover';
 
   return (
     <View
@@ -1157,6 +1157,7 @@ function StoreOrderSuccessScreen() {
               >
                 {showRemoteStoreImage ? (
                   <Image
+                    key={remoteStoreImageUrl}
                     accessibilityIgnoresInvertColors
                     accessibilityLabel={`صورة ${order.storeName}`}
                     source={{
