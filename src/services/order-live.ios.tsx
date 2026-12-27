@@ -3,13 +3,18 @@ import { Asset } from 'expo-asset';
 import { getCachedAppArtworkResolution } from './app-artwork-service';
 import { File, Directory } from 'expo-file-system';
 import { Image as ExpoImage } from 'expo-image';
-import { widgetsDirectory, createLiveActivity } from 'expo-widgets';
+import { requireOptionalNativeModule } from 'expo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { getNotificationPreferences } from './notification-preferences-service';
 
+// expo-widgets requires its native module as soon as it is imported.
+const widgets: typeof import('expo-widgets') | null =
+  requireOptionalNativeModule('ExpoWidgets') ? require('expo-widgets') : null;
+const widgetsDirectory = widgets?.widgetsDirectory;
+
 type Props = { store: string; departure: number | null; sample: number; phase: string; logoReady: boolean; id: string; status: string };
-const factory = createLiveActivity<Props>('NavientyOrder', (props: Props) => {
+const factory = widgets?.createLiveActivity<Props>('NavientyOrder', (props: Props) => {
   'widget';
   const symbol = props.phase === 'waiting_confirmation' ? '🕒' :
     props.phase === 'confirmed' || props.phase === 'delivered' ? '✅' :
@@ -34,6 +39,7 @@ const key = (id:string) => 'now.activity.' + id;
 let epoch = 0;
 
 export async function stopAll() {
+  if (!factory) return;
   epoch++;
   listeners.forEach(s => s.remove());
   listeners.clear();
@@ -92,6 +98,7 @@ async function shareScenes(id: string, category?: string | null) {
 
 let pending = Promise.resolve();
 export function track(id:string,status:string,logo = '',store = '',departedAt?: string | null, category?: string | null) {
+  if (!factory) return Promise.resolve();
   const version = epoch;
   const scenes = labels[status] ? shareScenes(id, category).catch(() => {}) : Promise.resolve();
   const bike = labels[status] ? shareBike().catch(() => {}) : Promise.resolve();
