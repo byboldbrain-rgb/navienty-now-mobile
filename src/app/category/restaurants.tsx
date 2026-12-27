@@ -2510,7 +2510,7 @@ const styles = StyleSheet.create({
   },
 
   cuisinePreviewItem: {
-    borderRadius: 15,
+    borderRadius: 18,
     flexShrink: 0,
     shadowColor: '#111111',
     shadowOffset: {
@@ -2519,18 +2519,18 @@ const styles = StyleSheet.create({
     },
     shadowOpacity: 0.06,
     shadowRadius: 3,
-    width: 76,
+    width: 96,
   },
 
   cuisinePreviewImage: {
     backgroundColor: '#F5F0E9',
     borderColor: '#ECE9E5',
-    borderRadius: 15,
+    borderRadius: 18,
     borderWidth: StyleSheet.hairlineWidth,
-    height: 108,
+    height: 136,
     overflow: 'hidden',
     position: 'relative',
-    width: 76,
+    width: '100%',
   },
 
   cuisinePreviewImageActive: {
@@ -2565,15 +2565,15 @@ const styles = StyleSheet.create({
     left: 5,
     position: 'absolute',
     right: 5,
-    top: 8,
+    top: 10,
     zIndex: 2,
   },
 
   cuisinePreviewLabel: {
     color: '#171717',
-    fontSize: 12,
+    fontSize: 15,
     fontWeight: '600',
-    lineHeight: 15,
+    lineHeight: 19,
     textAlign: 'center',
     writingDirection: 'rtl',
   },
