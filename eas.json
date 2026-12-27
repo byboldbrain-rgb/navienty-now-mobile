@@ -45,16 +45,12 @@
       "android": {
         "buildType": "apk"
       }
-    }
-  },
-  "submit": {
-    "production": {
-      "ios": {
-        "ascAppId": "6804870140"
-      },
+    },
+    "notification-apk": {
+      "extends": "production",
+      "distribution": "internal",
       "android": {
-        "track": "production",
-        "releaseStatus": "completed"
+        "buildType": "apk"
       }
     }
   }
