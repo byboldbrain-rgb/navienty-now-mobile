@@ -486,6 +486,9 @@ function resolveNotificationUrl(
   );
 }
 
+let lastTap = '';
+let lastTapTime = 0;
+
 function redirectFromNotification(
   notification:
     Notifications.Notification,
@@ -499,6 +502,10 @@ function redirectFromNotification(
     return false;
   }
 
+  const key = notification.request.content.data?.notificationOutboxId ?? notification.request.identifier;
+  if (lastTap === key && Date.now() - lastTapTime < 1500) return true;
+  lastTap = String(key);
+  lastTapTime = Date.now();
   router.push(
     targetUrl as Href,
   );
@@ -651,13 +658,24 @@ export default function PushNotificationsBridge({
 
     let disposed = false;
 
-    async function registerExistingPermission() {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    function retry(attempt = 0) {
+      const delay = [5000,30000,120000][attempt];
+      if (disposed || !delay) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!disposed) void registerExistingPermission(attempt + 1);
+      }, delay);
+    }
+    async function registerExistingPermission(attempt = 0) {
+      clearTimeout(timer);
       try {
         await registerPushNotifications({
           requestPermission: false,
         });
       } catch (error) {
         if (!disposed) {
+          retry(attempt);
           console.warn(
             'Unable to refresh push notification registration:',
             error,
@@ -704,6 +722,7 @@ export default function PushNotificationsBridge({
             }).catch(
               (error) => {
                 if (!disposed) {
+                  retry();
                   console.warn(
                     'Unable to refresh rolled push token:',
                     error,
@@ -732,7 +751,8 @@ export default function PushNotificationsBridge({
     } =
       supabase.auth
         .onAuthStateChange(
-          () => {
+          (event) => {
+            if (event === 'SIGNED_OUT') void import('../services/order-live').then(m => m.stopAll()).catch(() => {});
             if (disposed) {
               return;
             }
@@ -752,6 +772,7 @@ export default function PushNotificationsBridge({
 
     return () => {
       disposed = true;
+      clearTimeout(timer);
 
       appStateSubscription.remove();
 

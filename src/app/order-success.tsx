@@ -435,6 +435,15 @@ function StoreOrderSuccessScreen() {
       },
     );
 
+  const trackedId = order?.id;
+  const trackedStatus = order?.status;
+  useEffect(() => {
+    if (!trackedId || !trackedStatus || !hasHydrated) return;
+    void import('../services/order-live')
+      .then(m => m.track(trackedId,trackedStatus))
+      .catch(() => {});
+  }, [trackedId, trackedStatus, hasHydrated]);
+
   const [
     isRefreshing,
     setIsRefreshing,

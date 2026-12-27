@@ -201,7 +201,7 @@ export async function ensureNotificationChannels() {
           Notifications
             .AndroidImportance
             .HIGH,
-        sound: 'default',
+        sound: 'navienty.wav',
       },
     ),
 
