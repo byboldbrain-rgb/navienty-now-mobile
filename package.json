@@ -66,7 +66,16 @@
     "lint": "expo lint",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "validate:v1-scope": "node scripts/validate-v1-public-scope.mjs",
-    "audit:prod": "node scripts/audit-production.mjs"
+    "audit:prod": "node scripts/audit-production.mjs",
+    "postinstall": "node scripts/decoder-interop.cjs"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "query-string": {
+      "decode-uri-component": "0.5.1"
+    },
+    "css-select": {
+      "domutils": "4.1.2"
+    }
+  }
 }
