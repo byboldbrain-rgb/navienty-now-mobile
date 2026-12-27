@@ -1,0 +1,23 @@
+name: iOS Live Activity build only
+on:
+  push:
+    branches: ['build/ios-fcc50ad-20261227']
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: fcc50ad60b58c953350e08ce9148fce14d6d69e4
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx --yes eas-cli@28.5.0 build --platform ios --profile production --non-interactive --wait
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
