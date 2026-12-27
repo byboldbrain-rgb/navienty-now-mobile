@@ -465,6 +465,22 @@ const pem = Deno.env.get("APNS_PRIVATE_KEY");
 const configured = Boolean(team && keyId && pem);
 let cached: { jwt: string; until: number } | undefined;
 
+async function activityJWT(now: number) {
+  if (!pem || !team || !keyId || !/^[A-Z0-9]{10}$/.test(team) || !/^[A-Z0-9]{10}$/.test(keyId)) {
+    throw Error("Invalid APNs configuration");
+  }
+  if (!cached || cached.until <= now) {
+    const input = pem.trim().replace(/\\n/g,"\n").replace(/^["']|["']$/g,"").trim();
+    const body = input.replace(/^-----BEGIN PRIVATE KEY-----/,"").replace(/-----END PRIVATE KEY-----$/,"").replace(/\s/g,"");
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(body)) throw Error("Invalid APNs private key format");
+    const key = await importPKCS8("-----BEGIN PRIVATE KEY-----\n"+body+"\n-----END PRIVATE KEY-----","ES256");
+    const jwt = await new SignJWT({}).setProtectedHeader({alg:"ES256",kid:keyId})
+      .setIssuer(team).setIssuedAt(now).sign(key);
+    cached = {jwt,until: now+3000};
+  }
+  return cached.jwt;
+}
+
 async function updateActivity(db: ReturnType<typeof getAdminClient>, row: OutboxRow, ended: boolean) {
   if (!configured || !pem || !team || !keyId || row.data?.delay) return;
   const {data, error} = await db.schema("now").from("order_live_devices").select("token")
@@ -472,13 +488,7 @@ async function updateActivity(db: ReturnType<typeof getAdminClient>, row: Outbox
   if (error) throw error;
   if (!data?.length) return;
   const now = Math.floor(Date.now()/1000);
-  if (!cached || cached.until <= now) {
-    const key = await importPKCS8(pem.replace(/\\n/g,"\n"),"ES256");
-    const jwt = await new SignJWT({}).setProtectedHeader({alg:"ES256",kid:keyId})
-      .setIssuer(team).setIssuedAt(now).sign(key);
-    cached = {jwt,until: now+3000};
-  }
-  const auth = "bearer "+cached.jwt;
+  const auth = "bearer "+await activityJWT(now);
   await Promise.all(data.map(async ({token})=>{
     const res = await fetch("https://api.push.apple.com/3/device/"+token,{
       method:"POST",signal:AbortSignal.timeout(5000),
@@ -499,7 +509,15 @@ Deno.serve(async (req: Request) => {
 
   const job = await req.json().catch(()=>({}));
   const ordersOnly = job?.lane==="orders";
-  if (job?.probe===true) return Response.json({ok:true,ordersOnly,apnsConfigured:configured});
+  if (job?.probe===true) {
+    // Only test signing locally. No push, token export or outbox claims.
+    let signingReady = false;
+    try {
+      await activityJWT(Math.floor(Date.now()/1000));
+      signingReady = true;
+    } catch { /* expose readiness only */ }
+    return Response.json({ok:true,ordersOnly,apnsConfigured:configured,signingReady,teamFormat:/^[A-Z0-9]{10}$/.test(team??''),keyIdFormat:/^[A-Z0-9]{10}$/.test(keyId??''),fileName:/\.p8$/i.test(pem?.trim()??''),pemHeader:pem?.trim().startsWith('-----BEGIN PRIVATE KEY-----'),pemFooter:pem?.trim().endsWith('-----END PRIVATE KEY-----')});
+  }
   const supabase = getAdminClient();
   const { data: claimed, error: claimError } = await supabase.schema("now").rpc("claim_push_lane", { p_orders:ordersOnly, p_limit: BATCH_SIZE });
   if (claimError) {
