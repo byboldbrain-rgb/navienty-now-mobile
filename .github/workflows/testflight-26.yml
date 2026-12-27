@@ -1,0 +1,23 @@
+name: Submit iOS 26 to TestFlight
+on:
+  push:
+    branches: ['submit/testflight-26-20261227']
+permissions:
+  contents: read
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: fcc50ad60b58c953350e08ce9148fce14d6d69e4
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx --yes eas-cli@28.5.0 submit --platform ios --profile production --id 4c29c155-7aa4-4990-9e74-6f5a0dc246c8 --non-interactive --wait
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
