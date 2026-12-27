@@ -579,6 +579,7 @@ function StoreCheckoutScreen() {
   const locationLongitude = useCustomerStore((state) => state.locationLongitude);
   const {
     deliveryFee: groupDeliveryFee,
+    extraStoreFee,
     error: groupDeliveryError,
     isLoading: isResolvingGroupDelivery,
   } = useGlobalDeliveryFee(
@@ -731,8 +732,8 @@ function StoreCheckoutScreen() {
     ? (storeOrders.find((group) => group.storeId === storeId)?.items ?? [])
         .reduce((sum, item) => sum + item.price * item.quantity, 0)
     : subtotal;
-  // In a grouped checkout the single delivery fee belongs to the first order.
-  const anchorStoreDeliveryFee = deliveryFee;
+  // In a grouped checkout only the first delivery charge is voucher eligible.
+  const anchorStoreDeliveryFee = deliveryFee - extraStoreFee;
 
   const paymentFeeMethod =
     bootstrap?.payment_methods.find(
@@ -2533,12 +2534,18 @@ function StoreCheckoutScreen() {
               {isMultiStoreCheckout
                 ? groupDeliveryFee === null
                   ? (groupDeliveryError ?? 'جارٍ حساب التوصيل')
-                  : groupDeliveryFee === 0 ? 'مجاني' : formatPrice(groupDeliveryFee)
+                  : groupDeliveryFee === 0 ? 'مجاني' : formatPrice(groupDeliveryFee - extraStoreFee)
                 : !deliveryResolution || deliveryResolution.deliveryFee === null
                   ? 'جارٍ حساب التوصيل'
                   : deliveryFee === 0 ? 'مجاني' : formatPrice(deliveryFee)}
             </Text>
           </View>
+          {extraStoreFee > 0 && (
+            <View style={styles.summaryRow}>
+              <Text style={styles.summaryLabel}>توصيل المتاجر الإضافية</Text>
+              <Text style={styles.summaryValue}>{formatPrice(extraStoreFee)}</Text>
+            </View>
+          )}
 
           {voucherDiscount > 0 &&
             voucherDiscountTarget ===

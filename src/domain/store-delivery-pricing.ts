@@ -21,3 +21,8 @@ export function getSingleCheckoutDeliveryFee(fees: readonly number[]): number {
   }
   return Math.round(Math.max(0, ...fees) * 100) / 100;
 }
+
+export function multiStoreFees(count: number) {
+  const extra = 35 * Math.max(0, count - 1);
+  return { extra, delivery: 25 + extra };
+}

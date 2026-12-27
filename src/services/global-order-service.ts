@@ -60,9 +60,7 @@ function fingerprintInput(
   input: CreateGlobalOrderGroupInput,
 ) {
   return JSON.stringify({
-    // Prevent an earlier cached group with multiple delivery charges from
-    // being reused after moving to a single checkout-level delivery fee.
-    deliveryPolicyVersion: 'single_global_delivery_v3',
+    deliveryPolicyVersion: 'multi_store_v4',
     latitude: input.deliveryLatitude,
     longitude: input.deliveryLongitude,
     paymentMethodId: input.paymentMethodId,
@@ -252,6 +250,7 @@ export async function createGlobalOrderGroup(
   const attempt = await getAttempt(input);
 
   const payload = {
+    delivery_policy: 'multi_store_v4',
     client_request_id:
       attempt.clientRequestId,
     service_area_id:

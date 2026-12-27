@@ -973,7 +973,7 @@ function StoreCartScreen() {
   const physicalCarts = usePhysicalCartStore((state) => state.carts);
   const deliveryLatitude = useCustomerStore((state) => state.locationLatitude);
   const deliveryLongitude = useCustomerStore((state) => state.locationLongitude);
-  const { deliveryFee: quotedDeliveryFee } = useGlobalDeliveryFee(
+  const { deliveryFee: quotedDeliveryFee, extraStoreFee } = useGlobalDeliveryFee(
     Object.values(physicalCarts)
       .filter((group) => group.items.length > 0)
       .map((group) => group.storeId),
@@ -1268,6 +1268,7 @@ function StoreCartScreen() {
 
   // The stored Cart fee is a snapshot, not an authoritative live quote.
   const deliveryFee = quotedDeliveryFee ?? 0;
+  const voucherDeliveryFee = deliveryFee - extraStoreFee;
 
   const voucherDiscountTarget =
     appliedVoucher?.discountTarget ??
@@ -1276,7 +1277,7 @@ function StoreCartScreen() {
   const voucherDiscountBase =
     voucherDiscountTarget ===
       'delivery_fee'
-      ? deliveryFee
+      ? voucherDeliveryFee
       : Number(subtotal ?? 0);
 
   const voucherDiscount =
@@ -1524,7 +1525,7 @@ function StoreCartScreen() {
       deliverySnapshot !== undefined &&
       Math.abs(
         deliverySnapshot -
-          deliveryFee,
+          voucherDeliveryFee,
       ) > 0.009;
 
     if (
@@ -1544,7 +1545,7 @@ function StoreCartScreen() {
     );
   }, [
     appliedVoucher,
-    deliveryFee,
+    voucherDeliveryFee,
     setStoreVoucher,
     storeId,
     subtotal, anchorSubtotal, appliedPoints,
@@ -1801,7 +1802,7 @@ function StoreCartScreen() {
             normalizedCode,
           storeId,
           subtotal: fromPoints ? anchorSubtotal : subtotal,
-          deliveryFee,
+          deliveryFee: voucherDeliveryFee,
           customerPhone:
             normalizedPhone ||
             null,
@@ -3277,9 +3278,15 @@ function StoreCartScreen() {
                 ? 'تُحدد حسب الموقع'
                 : quotedDeliveryFee === 0
                   ? 'مجاني'
-                  : formatSummaryAmount(deliveryFee)}
+                  : formatSummaryAmount(voucherDeliveryFee)}
             </Text>
           </View>
+          {extraStoreFee > 0 && (
+            <View style={styles.referenceSummaryRow}>
+              <Text style={styles.referenceSummaryLabel}>توصيل المتاجر الإضافية</Text>
+              <Text style={styles.referenceSummaryValue}>{formatSummaryAmount(extraStoreFee)}</Text>
+            </View>
+          )}
 
           {voucherDiscount > 0 &&
             voucherDiscountTarget ===

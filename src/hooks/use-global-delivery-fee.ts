@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getSingleCheckoutDeliveryFee } from '../domain/store-delivery-pricing';
+import { getSingleCheckoutDeliveryFee, multiStoreFees } from '../domain/store-delivery-pricing';
 
 import {
   getDeliveryLocationErrorMessage,
@@ -16,7 +16,7 @@ type FeeQuote = {
 /**
  * Location-aware checkout quote. Resolves each store against the authoritative
  * DB fee matrix, retaining explicit zeroes. Each participating store is a
- * separate fulfillment, but the customer pays delivery only once (highest quote).
+ * separate fulfillment. Apply group pricing only after validating every store.
  *
  * A quote belongs to a specific (stores, latitude, longitude) key, so an old
  * location's fee is never displayed while the new request is in flight.
@@ -71,7 +71,7 @@ export function useGlobalDeliveryFee(
       }
       setQuote({
         key,
-        deliveryFee: getSingleCheckoutDeliveryFee(fees as number[]),
+        deliveryFee: ids.length > 1 ? multiStoreFees(ids.length).delivery : getSingleCheckoutDeliveryFee(fees as number[]),
         storeFees: Object.fromEntries(ids.map((id, index) => [id, fees[index] as number])),
         error: null,
       });
@@ -92,6 +92,7 @@ export function useGlobalDeliveryFee(
   const current = quote?.key === key ? quote : null;
   return {
     deliveryFee: hasLocation && idsKey ? current?.deliveryFee ?? null : null,
+    extraStoreFee: current?.deliveryFee != null ? multiStoreFees(idsKey.split('|').length).extra : 0,
     storeFees: hasLocation && idsKey ? current?.storeFees ?? null : null,
     error: current?.error ?? null,
     isLoading: Boolean(idsKey && hasLocation && !current),
