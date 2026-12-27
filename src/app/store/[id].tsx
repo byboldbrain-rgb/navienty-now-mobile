@@ -1,4 +1,3 @@
-import { ProductSheet, useProductPhotoHeight } from '../../components/product-sheet';
 import { PRODUCT_HERO } from '../../config/product-hero';
 import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
@@ -678,7 +677,6 @@ export default function StoreScreen({
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const heroHeight = useProductPhotoHeight();
 
   const savedServiceAreaId =
     useCustomerStore(
@@ -2144,14 +2142,19 @@ export default function StoreScreen({
         visible={
           selectedProduct !== null
         }
-        transparent
-        animationType="fade"
+        animationType="slide"
+        presentationStyle="fullScreen"
         onRequestClose={
           closeProductDetails
         }
       >
+        <View
+          style={
+            styles.productModalScreen
+          }
+        >
           {selectedProduct && (
-            <ProductSheet onClose={closeProductDetails}>
+            <>
               <ScrollView
                 showsVerticalScrollIndicator={
                   false
@@ -2165,7 +2168,9 @@ export default function StoreScreen({
                 ]}
               >
                 <View
-                  style={[styles.productModalHero, { height: heroHeight }]}
+                  style={
+                    styles.productModalHero
+                  }
                 >
                   {canDisplayProductImage(
                     getProductImage(
@@ -2213,6 +2218,31 @@ export default function StoreScreen({
                       />
                     </View>
                   )}
+
+                  <Pressable
+                    onPress={
+                      closeProductDetails
+                    }
+                    style={({
+                      pressed,
+                    }) => [
+                      styles.productModalCloseButton,
+
+                      Platform.OS === 'android' && {
+                        top:
+                          Math.max(insets.top, 24) + 12,
+                      },
+
+                      pressed &&
+                        styles.topCircleButtonPressed,
+                    ]}
+                  >
+                    <Ionicons
+                      name="close"
+                      size={22}
+                      color="#242424"
+                    />
+                  </Pressable>
                 </View>
 
                 <View
@@ -2382,7 +2412,7 @@ export default function StoreScreen({
               <View
                 style={[
                   styles.productModalBottomBar,
-                  {
+                  Platform.OS === 'android' && {
                     paddingBottom:
                       Math.max(insets.bottom, 8) + 12,
                   },
@@ -2512,8 +2542,9 @@ export default function StoreScreen({
                   </Pressable>
                 </View>
               </View>
-            </ProductSheet>
+            </>
           )}
+        </View>
       </Modal>
 
       {/* CART BOTTOM BAR */}
@@ -2920,6 +2951,14 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 
+  topCircleButtonPressed: {
+    opacity: 0.88,
+    transform: [
+      {
+        scale: 0.96,
+      },
+    ],
+  },
 
   /* ---------------------------------- */
   /* STORE IDENTITY                     */
@@ -3319,6 +3358,11 @@ const styles = StyleSheet.create({
   /* PRODUCT OPTIONS MODAL              */
   /* ---------------------------------- */
 
+  productModalScreen: {
+    backgroundColor: '#ffffff',
+    flex: 1,
+  },
+
   productModalScrollContent: {
     paddingBottom: 170,
   },
@@ -3326,6 +3370,7 @@ const styles = StyleSheet.create({
   productModalHero: {
     direction: 'ltr',
     backgroundColor: PRODUCT_HERO.backgroundColor,
+    height: PRODUCT_HERO.height,
     overflow: 'hidden',
     position: 'relative',
   },
@@ -3341,6 +3386,28 @@ const styles = StyleSheet.create({
     height: '100%',
     justifyContent: 'center',
     width: '100%',
+  },
+
+  productModalCloseButton: {
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderColor: 'rgba(0,0,0,0.08)',
+    borderRadius: 22,
+    borderWidth: 1,
+    height: 44,
+    justifyContent: 'center',
+    end: 22,
+    position: 'absolute',
+    shadowColor: '#000000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.12,
+    shadowRadius: 5,
+    elevation: 5,
+    top: 50,
+    width: 44,
   },
 
   productModalBody: {
