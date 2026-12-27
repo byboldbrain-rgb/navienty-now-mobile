@@ -9,6 +9,8 @@ import {
     useState,
 } from 'react';
 import {
+    AccessibilityInfo,
+    AppState,
     ActivityIndicator,
     Animated,
     Easing,
@@ -42,6 +44,7 @@ import {
     type HomeCategory,
     type HomeDiscoveryItem,
     type RecentlyViewedItem,
+    getCairoHour,
     isEligibleForYouProduct,
 } from './home-model';
 import { getActiveOrderCategoryArtwork } from './home-order-components';
@@ -523,6 +526,93 @@ function DeliveryBikeHero() {
     : <IosDeliveryBikeHero />;
 }
 
+// One local panorama per lighting condition. No network request on home load.
+const winterDay = require('../../assets/images/navienty-christmas-day.webp');
+const winterNight = require('../../assets/images/navienty-christmas-night.webp');
+
+function readWinterMood(): 'day' | 'night' | 'regular' {
+  const now = new Date();
+  // Cairo is UTC+2 throughout the Christmas season.
+  const local = new Date(now.getTime() + 2 * 3600000);
+  if (local.getUTCMonth() !== 11 && !(local.getUTCMonth() === 0 && local.getUTCDate() <= 7)) {
+    return 'regular';
+  }
+  const hour = getCairoHour(now);
+  return hour >= 6 && hour < 17 ? 'day' : 'night';
+}
+
+function useWinterMood() {
+  const [mood, setMood] = useState(readWinterMood);
+  useEffect(() => {
+    const refresh = () => setMood(readWinterMood());
+    const timer = setInterval(refresh, 60000);
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') refresh();
+    });
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, []);
+  return mood;
+}
+
+function Snowfall() {
+  const [fall] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const loop = Animated.loop(Animated.timing(fall, {
+      toValue: 1, duration: 6400, easing: Easing.linear,
+      useNativeDriver: true, isInteraction: false,
+    }));
+    let mounted = true;
+    const update = (reduced: boolean) => {
+      if (!mounted) return;
+      loop.stop();
+      loop.reset();
+      if (!reduced) loop.start();
+    };
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', update);
+    void AccessibilityInfo.isReduceMotionEnabled().then(update).catch(() => {});
+    return () => { mounted = false; sub.remove(); loop.stop(); };
+  }, [fall]);
+  // Tile the flakes vertically to avoid a jump at the end of each cycle.
+  return (
+    <Animated.View style={{
+      position: 'absolute', top: -120, left: 0, right: 0, height: 360,
+      transform: [
+        {translateY: Animated.multiply(fall, 120)},
+        {translateX: fall.interpolate({inputRange:[0,0.5,1], outputRange:[0,7,0]})},
+      ],
+    }}>
+      {Array.from({length: 48}, (_, i) => {
+        const size = [1.5, 2, 3, 2][i % 4];
+        return <View key={i} style={{
+          position:'absolute', left: `${(i * 7) % 16 * 6.25 + 1}%`,
+          top: Math.floor(i / 16) * 120 + ((i % 16) * 47) % 120,
+          width:size, height:size, borderRadius:3,
+          backgroundColor:'white', opacity:i % 3 === 0 ? 0.5 : 0.9,
+        }} />;
+      })}
+    </Animated.View>
+  );
+}
+
+function WinterPanorama({ night }: { night:boolean }) {
+  return (
+    <View pointerEvents="none" style={[styles.headerTimeMoodLayer, {
+      bottom: 54, backgroundColor:night ? '#10274B' : '#73C6EF',
+    }]}>
+      <ExpoImage
+        source={night ? winterNight : winterDay}
+        contentFit="fill"
+        style={styles.headerTimeMoodBackground}
+        transition={200}
+      />
+      <Snowfall />
+    </View>
+  );
+}
+
 // One panoramic 24/7 world lives behind the same road at the same time.
 // Left = night, then morning, then the bright brand-green daytime centre,
 // and the far right finishes with a restrained warm sunset.
@@ -578,7 +668,10 @@ function HeaderTimeMoods() {
 // A restrained abstract road keeps the delivery story clear without turning
 // the hero into a literal street illustration. The lane markers move in one
 // direction forever, so the courier feels like it is continuously travelling.
-function HeaderRoad() {
+function HeaderRoad({ mood }: { mood: ReturnType<typeof readWinterMood> }) {
+  const winter = mood !== 'regular';
+  const night = mood === 'night';
+  const { width } = useWindowDimensions();
   const [roadOffset] = useState(
     () => new Animated.Value(0),
   );
@@ -621,23 +714,42 @@ function HeaderRoad() {
   return (
     <View
       pointerEvents="none"
-      style={styles.headerRoadLayer}
+      style={[styles.headerRoadLayer, winter && {
+        bottom: 0, height: 56, backgroundColor: night ? '#243551' : '#70869B',
+        borderTopWidth: 3, borderTopColor: night ? '#BEDFF7' : '#FFFFFF',
+        borderBottomWidth: 6, borderBottomColor: night ? '#A4C9E7' : '#EDF9FF',
+        direction: 'ltr',
+      }]}
     >
-      <View style={styles.headerRoadSurface} />
-      <View style={styles.headerRoadHighlight} />
+      {winter ? (
+        <Animated.View style={{
+          position:'absolute', left:-384, width:Math.ceil((width+480)/32)*32, top:0, height:5, flexDirection:'row',
+          backgroundColor:'#FFF2DA', transform:[{translateX:roadOffset}],
+        }}>
+          {Array.from({length: Math.ceil((width+480)/32)}, (_, i) => (
+            <View key={i} style={{height:5, width:16, marginRight:16,
+              backgroundColor: night ? '#BC404D' : '#DA3D49',
+              transform:[{skewX:'-24deg'}]}} />
+          ))}
+        </Animated.View>
+      ) : <>
+        <View style={styles.headerRoadSurface} />
+        <View style={styles.headerRoadHighlight} />
+      </>}
 
       <Animated.View
         style={[
           styles.headerRoadDashTrack,
+          winter && { top: 20, width: width + 600 },
           {
             transform: [{ translateX: roadOffset }],
           },
         ]}
       >
-        {Array.from({ length: 14 }).map((_, index) => (
+        {Array.from({ length: winter ? Math.ceil((width+480)/96) : 14 }).map((_, index) => (
           <View
             key={`road-dash-${index}`}
-            style={styles.headerRoadDash}
+            style={[styles.headerRoadDash, winter && {height:2, backgroundColor:night ? '#91AAC5' : '#E5EEF5'}]}
           />
         ))}
       </Animated.View>
@@ -653,6 +765,7 @@ function HeaderWave() {
 }
 
 export function HomeHeader() {
+  const mood = useWinterMood();
   const topInset =
     Platform.OS === 'android'
       ? (NativeStatusBar.currentHeight ?? 0)
@@ -669,8 +782,8 @@ export function HomeHeader() {
         },
       ]}
     >
-      <HeaderTimeMoods />
-      <HeaderRoad />
+      {mood === 'regular' ? <HeaderTimeMoods /> : <WinterPanorama night={mood === 'night'} />}
+      <HeaderRoad mood={mood} />
       <DeliveryBikeHero />
       <HeaderWave />
     </View>
