@@ -45,7 +45,6 @@ import {
     type HomeCategory,
     type HomeDiscoveryItem,
     type RecentlyViewedItem,
-    getCairoHour,
     isEligibleForYouProduct,
 } from './home-model';
 import { getActiveOrderCategoryArtwork } from './home-order-components';
@@ -180,11 +179,8 @@ function CategoryArtwork({
 // passing through night, morning, daytime, and sunset without ever reversing.
 // The reset happens only while the bike is fully off-screen, so the loop feels
 // like a continuous delivery route rather than a ping-pong animation.
-function IosDeliveryBikeHero() {
+function IosDeliveryBikeHero({ rideX }: { rideX: Animated.Value }) {
   const { width: viewportWidth } = useWindowDimensions();
-  const [rideX] = useState(
-    () => new Animated.Value(0),
-  );
   const [bounceY] = useState(
     () => new Animated.Value(0),
   );
@@ -325,7 +321,7 @@ function IosDeliveryBikeHero() {
 
 const IOS_BIKE_RIGHT_OFFSET = 10;
 
-function AndroidDeliveryBikeHero() {
+function AndroidDeliveryBikeHero({ rideX }: { rideX: Animated.Value }) {
   const { width: viewportWidth } =
     useWindowDimensions();
 
@@ -353,9 +349,6 @@ function AndroidDeliveryBikeHero() {
   const endX =
     startX - travelDistance;
 
-  const [rideX] = useState(
-    () => new Animated.Value(startX),
-  );
 
   const [bounceY] = useState(
     () => new Animated.Value(0),
@@ -521,30 +514,25 @@ function AndroidDeliveryBikeHero() {
   );
 }
 
-function DeliveryBikeHero() {
+function DeliveryBikeHero({ rideX }: { rideX: Animated.Value }) {
   return Platform.OS === 'android'
-    ? <AndroidDeliveryBikeHero />
-    : <IosDeliveryBikeHero />;
+    ? <AndroidDeliveryBikeHero rideX={rideX} />
+    : <IosDeliveryBikeHero rideX={rideX} />;
 }
 
 // Keep one silhouette when the sky changes at dawn and dusk.
 const winterTrees = require('../../assets/images/navienty-christmas-trees.webp');
 
-function readWinterMood(): 'day' | 'night' | 'regular' {
-  const now = new Date();
+function isChristmas(now = new Date()): boolean {
   // Cairo is UTC+2 throughout the Christmas season.
   const local = new Date(now.getTime() + 2 * 3600000);
-  if (local.getUTCMonth() !== 11 && !(local.getUTCMonth() === 0 && local.getUTCDate() <= 7)) {
-    return 'regular';
-  }
-  const hour = getCairoHour(now);
-  return hour >= 6 && hour < 17 ? 'day' : 'night';
+  return local.getUTCMonth() === 11 || (local.getUTCMonth() === 0 && local.getUTCDate() <= 7);
 }
 
-function useWinterMood() {
-  const [mood, setMood] = useState(readWinterMood);
+function useChristmas() {
+  const [mood, setMood] = useState(() => isChristmas());
   useEffect(() => {
-    const refresh = () => setMood(readWinterMood());
+    const refresh = () => setMood(isChristmas());
     const timer = setInterval(refresh, 60000);
     const subscription = AppState.addEventListener('change', state => {
       if (state === 'active') refresh();
@@ -597,11 +585,8 @@ function Snowfall() {
   );
 }
 
-function WinterPanorama({ night }: { night:boolean }) {
+function WinterSky({ night }: { night:boolean }) {
   return (
-    <View pointerEvents="none" style={[styles.headerTimeMoodLayer, {
-      bottom: 54, backgroundColor:night ? '#10274B' : '#73C6EF',
-    }]}>
       <Svg width="100%" height="100%" viewBox="0 0 390 124" preserveAspectRatio="xMidYMid slice">
         <Defs>
           <LinearGradient id="sky" x1="0%" y1="0%" x2="0%" y2="100%">
@@ -626,13 +611,24 @@ function WinterPanorama({ night }: { night:boolean }) {
           </>
         ) : <Circle cx="121" cy="51" r="11" fill="#FFFBD7" />}
       </Svg>
+  );
+}
+
+type Dusk = Animated.AnimatedInterpolation<number>;
+
+function WinterPanorama({ dusk }: { dusk: Dusk }) {
+  return (
+    <View pointerEvents="none" style={[styles.headerTimeMoodLayer, { bottom: 54 }]}>
+      <WinterSky night={false} />
+      <Animated.View style={[styles.headerTimeMoodBackground, { opacity: dusk }]}>
+        <WinterSky night />
+      </Animated.View>
       <ExpoImage
         source={winterTrees}
         contentFit="fill"
         style={[styles.headerTimeMoodBackground, { top: '10%', height: '92%' }]}
       />
-      {night && <View style={[styles.headerTimeMoodBackground, { backgroundColor: 'rgba(9,32,86,0.26)' }]} />}
-      {night && (
+      <Animated.View style={[styles.headerTimeMoodBackground, { opacity: dusk, backgroundColor: 'rgba(9,32,86,0.26)' }]}>
         <Svg width="100%" height="100%" style={styles.headerTimeMoodBackground}
           viewBox="0 0 400 124" preserveAspectRatio="none">
           <Defs>
@@ -644,7 +640,7 @@ function WinterPanorama({ night }: { night:boolean }) {
           <Circle cx="35" cy="21" r="15" fill="url(#starlight)" />
           <Circle cx="364" cy="21" r="15" fill="url(#starlight)" />
         </Svg>
-      )}
+      </Animated.View>
       <Snowfall />
     </View>
   );
@@ -705,9 +701,8 @@ function HeaderTimeMoods() {
 // A restrained abstract road keeps the delivery story clear without turning
 // the hero into a literal street illustration. The lane markers move in one
 // direction forever, so the courier feels like it is continuously travelling.
-function HeaderRoad({ mood }: { mood: ReturnType<typeof readWinterMood> }) {
-  const winter = mood !== 'regular';
-  const night = mood === 'night';
+function HeaderRoad({ dusk }: { dusk?: Dusk }) {
+  const winter = !!dusk;
   const { width } = useWindowDimensions();
   const [roadOffset] = useState(
     () => new Animated.Value(0),
@@ -752,9 +747,9 @@ function HeaderRoad({ mood }: { mood: ReturnType<typeof readWinterMood> }) {
     <View
       pointerEvents="none"
       style={[styles.headerRoadLayer, winter && {
-        bottom: 0, height: 56, backgroundColor: night ? '#243551' : '#70869B',
-        borderTopWidth: 3, borderTopColor: night ? '#BEDFF7' : '#FFFFFF',
-        borderBottomWidth: 6, borderBottomColor: night ? '#A4C9E7' : '#EDF9FF',
+        bottom: 0, height: 56, backgroundColor: '#70869B',
+        borderTopWidth: 3, borderTopColor: '#FFFFFF',
+        borderBottomWidth: 6, borderBottomColor: '#EDF9FF',
         direction: 'ltr',
       }]}
     >
@@ -765,7 +760,7 @@ function HeaderRoad({ mood }: { mood: ReturnType<typeof readWinterMood> }) {
         }}>
           {Array.from({length: Math.ceil((width+480)/32)}, (_, i) => (
             <View key={i} style={{height:5, width:16, marginRight:16,
-              backgroundColor: night ? '#BC404D' : '#DA3D49',
+              backgroundColor: '#DA3D49',
               transform:[{skewX:'-24deg'}]}} />
           ))}
         </Animated.View>
@@ -786,10 +781,13 @@ function HeaderRoad({ mood }: { mood: ReturnType<typeof readWinterMood> }) {
         {Array.from({ length: winter ? Math.ceil((width+480)/96) : 14 }).map((_, index) => (
           <View
             key={`road-dash-${index}`}
-            style={[styles.headerRoadDash, winter && {height:2, backgroundColor:night ? '#91AAC5' : '#E5EEF5'}]}
+            style={[styles.headerRoadDash, winter && {height:2, backgroundColor:'#E5EEF5'}]}
           />
         ))}
       </Animated.View>
+      {dusk && <Animated.View style={[styles.headerTimeMoodBackground, {
+        backgroundColor:'rgba(5,22,56,0.62)', opacity:dusk,
+      }]} />}
     </View>
   );
 }
@@ -802,7 +800,22 @@ function HeaderWave() {
 }
 
 export function HomeHeader() {
-  const mood = useWinterMood();
+  const winter = useChristmas();
+  const { width } = useWindowDimensions();
+  const start = Platform.OS === 'android' ? width + IOS_BIKE_RIGHT_OFFSET : 0;
+  const [rideX] = useState(() => new Animated.Value(start));
+  // Drive both layers from the rider's native translation. Fade back to
+  // daylight only once the rear wheel is clear of the left edge.
+  const dusk = rideX.interpolate({
+    inputRange: [
+      start - Math.max(620, width + 360),
+      start - width - 180,
+      start - width * 0.95 - 93,
+      start - width * 0.05 - 93,
+    ],
+    outputRange: [0, 1, 1, 0],
+    extrapolate: 'clamp',
+  });
   const topInset =
     Platform.OS === 'android'
       ? (NativeStatusBar.currentHeight ?? 0)
@@ -819,9 +832,9 @@ export function HomeHeader() {
         },
       ]}
     >
-      {mood === 'regular' ? <HeaderTimeMoods /> : <WinterPanorama night={mood === 'night'} />}
-      <HeaderRoad mood={mood} />
-      <DeliveryBikeHero />
+      {winter ? <WinterPanorama dusk={dusk} /> : <HeaderTimeMoods />}
+      <HeaderRoad dusk={winter ? dusk : undefined} />
+      <DeliveryBikeHero rideX={rideX} />
       <HeaderWave />
     </View>
   );
