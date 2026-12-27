@@ -3184,6 +3184,9 @@ function StoreCartScreen() {
             styles.referencePaymentSummary
           }
         >
+          <Text style={{ fontSize: 12, lineHeight: 18, color: '#626965', textAlign: 'right', writingDirection: 'rtl', marginBottom: 6 }}>
+            عند الطلب من أكتر من متجر، بتُضاف رسوم توصيل لكل متجر إضافي للإجمالي
+          </Text>
           <Text
             style={
               styles.referencePaymentTitle
@@ -3259,7 +3262,7 @@ function StoreCartScreen() {
                   styles.referenceSummaryLabel
                 }
               >
-                رسوم التوصيل
+                {extraStoreFee > 0 ? 'التوصيل الأساسي' : 'رسوم التوصيل'}
               </Text>
 
               <Ionicons
@@ -3281,11 +3284,6 @@ function StoreCartScreen() {
                   : formatSummaryAmount(voucherDeliveryFee)}
             </Text>
           </View>
-          {extraStoreFee > 0 && (
-            <Text style={{ fontSize: 12, lineHeight: 18, color: '#626965', textAlign: 'right', writingDirection: 'rtl' }}>
-              {`الإجمالي شامل ${formatSummaryAmount(extraStoreFee)} لتوصيل المتاجر الإضافية`}
-            </Text>
-          )}
 
           {voucherDiscount > 0 &&
             voucherDiscountTarget ===

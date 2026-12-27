@@ -1672,6 +1672,9 @@ function StoreOrderSuccessScreen() {
               styles.section
             }
           >
+            {additionalDelivery > 0 && (<Text style={{ fontSize: 12, lineHeight: 18, color: '#626965', textAlign: 'right', writingDirection: 'rtl', marginBottom: 6 }}>
+              عند الطلب من أكتر من متجر، بتُضاف رسوم توصيل لكل متجر إضافي للإجمالي
+            </Text>)}
             <Text
               style={
                 styles.summaryTitle
@@ -1734,14 +1737,9 @@ function StoreOrderSuccessScreen() {
                     styles.summaryLabel
                   }
                 >
-                  التوصيل
+                  {additionalDelivery > 0 ? 'التوصيل الأساسي' : 'التوصيل'}
                 </Text>
               </View>
-              {additionalDelivery > 0 && (
-                <Text style={{ fontSize: 12, lineHeight: 18, color: '#626965', textAlign: 'right', writingDirection: 'rtl' }}>
-                  {`الإجمالي شامل ${formatMoney(additionalDelivery, order.currencySymbol)} لتوصيل المتاجر الإضافية`}
-                </Text>
-              )}
               {(order.paymentProcessingFee ?? 0) > 0 && (
                 <View style={styles.summaryRow}>
                   <Text style={styles.summaryValue}>{formatMoney(order.paymentProcessingFee ?? 0, order.currencySymbol)}</Text>

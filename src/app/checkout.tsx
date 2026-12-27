@@ -2453,6 +2453,9 @@ function StoreCheckoutScreen() {
             styles.orderSummarySection
           }
         >
+          <Text style={{ fontSize: 12, lineHeight: 18, color: '#626965', textAlign: 'right', writingDirection: 'rtl', marginBottom: 6 }}>
+            عند الطلب من أكتر من متجر، بتُضاف رسوم توصيل لكل متجر إضافي للإجمالي
+          </Text>
           <Text
             style={
               styles.orderSummaryTitle
@@ -2523,7 +2526,7 @@ function StoreCheckoutScreen() {
                 styles.summaryLabel
               }
             >
-              التوصيل
+              {extraStoreFee > 0 ? 'التوصيل الأساسي' : 'التوصيل'}
             </Text>
 
             <Text
@@ -2540,11 +2543,6 @@ function StoreCheckoutScreen() {
                   : deliveryFee === 0 ? 'مجاني' : formatPrice(deliveryFee)}
             </Text>
           </View>
-          {extraStoreFee > 0 && (
-            <Text style={{ fontSize: 12, lineHeight: 18, color: '#626965', textAlign: 'right', writingDirection: 'rtl' }}>
-              {`الإجمالي شامل ${formatPrice(extraStoreFee)} لتوصيل المتاجر الإضافية`}
-            </Text>
-          )}
 
           {voucherDiscount > 0 &&
             voucherDiscountTarget ===
