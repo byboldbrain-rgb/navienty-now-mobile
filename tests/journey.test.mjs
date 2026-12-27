@@ -30,3 +30,29 @@ test('journey records only classified screens and catalog identifiers, and respe
   await harness.flush();
   assert.equal(batches.length,1);
 });
+
+test('only a direct guest login carries the guest open and pending cart',async()=>{
+  const js=ts.transpile(readFileSync('src/services/journey.ts','utf8'),
+    {module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022});
+  let seq=0;
+  const api={}, modules={__esModule:true,default:{setItem:async()=>{}},
+    randomUUID:()=>String(++seq),Platform:{OS:'ios'}};
+  const h=Function('exports','require',js+
+    "\nreturn {changeVisitor,events:()=>queue};")(api,()=>modules);
+  await api.setMeasurement(true);
+  h.changeVisitor('guest',true);
+  const open=h.events()[0];
+  api.measure('cart',undefined,undefined,120);
+  h.changeVisitor('account',false);
+  const login=h.events().find(e=>e.kind==='open');
+  assert.equal(login.guest_open,open.id);
+  assert.equal(login.guest_sid,open.sid);
+  assert.equal(h.events().find(e=>e.kind==='cart').sid,login.sid);
+  h.changeVisitor('other',false);
+  assert.equal(h.events()[0].guest_open,undefined);
+  h.changeVisitor('guest2',true);
+  h.changeVisitor('',false);
+  h.changeVisitor('account',false);
+  assert.equal(h.events()[0].guest_open,undefined);
+  await api.setMeasurement(false);
+});

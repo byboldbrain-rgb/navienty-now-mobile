@@ -11,13 +11,15 @@ let startupMs: number | undefined;
 let enabled = false;
 let visitor = '';
 let session = '';
+let guest = false;
+let guestOpen = '';
 let screen = 'other';
 let paused = 0;
 let sending = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 type EventKind = 'open'|'screen'|'pulse'|'away'|'store'|'product'|'add'|'basket'|'cart'|'checkout'|'attempt'|'failure'|'sent';
 type Event = { id:string; sid:string; kind:EventKind; screen:string; platform:string;
-  store_id:string|null; product_id:string|null; amount?:number; startup_ms?:number };
+  store_id:string|null; product_id:string|null; amount?:number; guest_open?:string; guest_sid?:string; startup_ms?:number };
 let queue: Event[] = [];
 const uuid = (v?:string) => v && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v) ? v : null;
 
@@ -45,7 +47,9 @@ async function flush() {
 export function measure(kind:EventKind, store?:string, product?:string, amount?:number) {
   if (!enabled || !visitor || !session) return;
   try {
-    queue.push({ id:randomUUID(), sid:session, kind, screen, platform:Platform.OS,
+    const id = randomUUID();
+    if (kind === 'open' && guest) guestOpen = id;
+    queue.push({ id, sid:session, kind, screen, platform:Platform.OS,
       store_id:uuid(store), product_id:uuid(product), amount, startup_ms:kind==="open"?startupMs:undefined });
     if (queue.length > 96) queue.shift();
     schedule(800);
@@ -72,6 +76,27 @@ function enter(path:string) {
 }
 
 let path = '/';
+function changeVisitor(next:string, anonymous:boolean) {
+  if (visitor === next && guest === anonymous) return;
+  const link = enabled && guest && visitor && session && guestOpen && next && !anonymous
+    && (!paused || Date.now()-paused < 1800000);
+  const previous = session;
+  const proof = guestOpen;
+  const pending = link ? queue.filter(e => e.sid === previous && e.kind !== 'open') : [];
+  visitor = next;
+  guest = anonymous;
+  guestOpen = session = '';
+  queue = [];
+  if (!paused || link) start();
+  const opening = queue[0];
+  if (link && opening?.kind === 'open') {
+    opening.guest_open = proof;
+    opening.guest_sid = previous;
+    // Keep unsent actions. Stable event IDs deduplicate any in-flight guest batch.
+    queue.unshift(...pending.map(event => ({...event,sid:opening.sid})));
+  }
+}
+
 function start() {
   if (!visitor || !enabled) return;
   try { session = randomUUID(); } catch { return; }
@@ -101,12 +126,7 @@ export default function JourneyBridge({startedAt}:{startedAt:number}) {
     startupMs = Math.max(0, Date.now()-startedAt);
     paused = 0;
     const {data} = supabase.auth.onAuthStateChange((_event,current) => {
-      const next = current?.user.id ?? '';
-      if (visitor === next) return;
-      visitor = next;
-      session = '';
-      queue = [];
-      if (!paused) start();
+      changeVisitor(current?.user.id ?? '', current?.user.is_anonymous === true);
     });
     void measurementEnabled().then(on => {
       if (!alive) return;
@@ -148,7 +168,8 @@ export default function JourneyBridge({startedAt}:{startedAt:number}) {
       clearTimeout(timer);
       timer = undefined;
       enabled = false;
-      visitor = session = '';
+      visitor = session = guestOpen = '';
+      guest = false;
       queue = [];
     };
   },[startedAt]);
