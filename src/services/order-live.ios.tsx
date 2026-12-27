@@ -1,10 +1,12 @@
 import { Text, VStack } from '@expo/ui/swift-ui';
-import { createLiveActivity } from 'expo-widgets';
+import { File, Directory } from 'expo-file-system';
+import { Image as ExpoImage } from 'expo-image';
+import { widgetsDirectory, createLiveActivity } from 'expo-widgets';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { getNotificationPreferences } from './notification-preferences-service';
 
-type Props = { id: string; status: string };
+type Props = { phase: string; logoReady: boolean; id: string; status: string };
 const factory = createLiveActivity<Props>('NavientyOrder', (props: Props) => {
   'widget';
   return {
@@ -17,7 +19,7 @@ const factory = createLiveActivity<Props>('NavientyOrder', (props: Props) => {
 });
 
 const labels: Record<string,string> = {
-  'waiting-confirmation':'استلمنا طلبك',
+  'waiting-confirmation':'يتم تأكيد طلبك',
   confirmed:'طلبك اتأكد',
   preparing:'بنجهّز طلبك',
   'out-for-delivery':'طلبك في الطريق',
@@ -33,9 +35,30 @@ export async function stopAll() {
   await Promise.all(factory.getInstances().map(a => a.end('immediate')));
 }
 
+// Share the disk-cached artwork with the extension, scoped to one order.
+async function prepareLogo(id: string, url: string) {
+  if (!widgetsDirectory || !/^[0-9a-f-]{36}$/i.test(id)) return false;
+  const target = new File(widgetsDirectory, 'order-' + id + '.img');
+  if (target.exists) return true;
+  if (!url.startsWith('https://')) return false;
+  const dir = new Directory(widgetsDirectory);
+  for (const item of dir.list()) {
+    if (item instanceof File && /^order-[a-f0-9-]{36}\.img$/i.test(item.name) &&
+        item.modificationTime && item.modificationTime < Date.now() - 86400000) item.delete();
+  }
+  if (!(await ExpoImage.prefetch(url, 'disk'))) return false;
+  const path = await ExpoImage.getCachePathAsync(url);
+  if (!path) return false;
+  const source = new File(path.startsWith('/') ? 'file://' + path : path);
+  if (!source.exists || source.size > 5000000) return false;
+  await source.copy(target);
+  return true;
+}
+
 let pending = Promise.resolve();
-export function track(id:string,status:string) {
+export function track(id:string,status:string,logo = '') {
   const version = epoch;
+  const artwork = labels[status] && logo ? prepareLogo(id,logo).catch(() => false) : Promise.resolve(false);
   pending = pending.catch(() => {}).then(async () => {
     const saved = await AsyncStorage.getItem(key(id));
     const current = factory.getInstances().find(a => a.getId() === saved);
@@ -48,7 +71,9 @@ export function track(id:string,status:string) {
     }
     if (!(await getNotificationPreferences()).orderUpdatesEnabled) return stopAll();
     if (version !== epoch) return;
-    const props = {id,status:labels[status]};
+    const logoReady = await Promise.race([artwork, new Promise<boolean>(resolve => setTimeout(() => resolve(false), 1500))]);
+    if (version !== epoch) return;
+    const props = {id,status:labels[status],phase:status.replace(/-/g,'_'),logoReady};
     const stale = new Date(Date.now()+7200000);
     const activity = current ?? factory.start(props,'navientynow://order-success?id='+id,stale);
     if (current) await activity.update(props,stale);

@@ -494,7 +494,7 @@ async function updateActivity(db: ReturnType<typeof getAdminClient>, row: Outbox
       method:"POST",signal:AbortSignal.timeout(5000),
       headers:{authorization:auth,"apns-push-type":"liveactivity","apns-topic":"com.navienty.now.push-type.liveactivity","apns-priority":"10"},
       body:JSON.stringify({aps:{timestamp:now,event:ended?"end":"update",
-        "content-state":{name:"NavientyOrder",props:JSON.stringify({status:row.title,id:row.resource_id})},
+        "content-state":{name:"NavientyOrder",props:JSON.stringify({status:row.title,id:row.resource_id,phase:row.data?.status})},
         ...(ended?{"dismissal-date":now+120}:{"stale-date":now+7200})}})
     });
     await res.text();
