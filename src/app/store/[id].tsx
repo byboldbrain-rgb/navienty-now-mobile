@@ -1,3 +1,5 @@
+import { ProductOptionGroups } from '../../components/product-option-groups';
+import { optionSlug, toggleOption } from '../../domain/product-options';
 import { ProductQuantity } from '../../components/product-quantity';
 import { PRODUCT_HERO } from '../../config/product-hero';
 import { Ionicons } from '@expo/vector-icons';
@@ -757,6 +759,7 @@ export default function StoreScreen({
     null,
   );
 
+  const [picks, setPicks] = useState<string[]>([]);
   const [
     selectedVariantId,
     setSelectedVariantId,
@@ -988,6 +991,7 @@ export default function StoreScreen({
         return;
       }
 
+      setPicks([]);
       setSelectedProduct(product);
       setSelectedProductQuantity(1);
 
@@ -1016,6 +1020,10 @@ export default function StoreScreen({
     openProductDetails(item);
     if (params.variantId && item.variants.some(v => v.id === params.variantId)) {
       setSelectedVariantId(params.variantId);
+      const slug = item.variants.find(v => v.id === params.variantId)?.slug;
+      if (item.optionGroups?.length && slug?.startsWith('opts-')) {
+        setPicks(slug.slice(5).split('-').filter(id => id !== '0'));
+      }
     }
   }, [catalog, rawId, isLoading, params.openOptions, params.mealId,
     params.variantId, searchOnly, openProductDetails]);
@@ -1312,12 +1320,11 @@ export default function StoreScreen({
   const startingPrice = selectedProduct ? getProductDisplayPrice(selectedProduct) : 0;
   const optionTitle = selectedProduct?.variantTitleAr || 'اختر الحجم';
 
-  const selectedVariant =
-    selectedProduct?.variants.find(
-      (variant) =>
-        variant.id ===
-        selectedVariantId,
-    ) ?? null;
+  const groups = selectedProduct?.optionGroups ?? [];
+  const slug = optionSlug(groups, picks);
+  const selectedVariant = selectedProduct?.variants.find(variant =>
+    groups.length ? variant.slug === slug : variant.id === selectedVariantId
+  ) ?? null;
 
   const pendingVariant =
     pendingProduct?.variants.find(
@@ -2267,8 +2274,11 @@ export default function StoreScreen({
                     </Text>
                   )}
 
-                  {selectedProduct.variants
-                    .length > 0 && (
+                  {groups.length ? (
+                    <ProductOptionGroups groups={groups} ids={picks}
+                      currency={currencySymbol === 'EGP' ? 'ج.م' : currencySymbol}
+                      onToggle={(group, id) => setPicks(current => toggleOption(group, current, id))} />
+                  ) : selectedProduct.variants.length > 0 && (
                     <View
                       style={
                         styles.variantSection
@@ -2419,7 +2429,7 @@ export default function StoreScreen({
                       styles.productModalRequiredHint
                     }
                   >
-                    {optionTitle} لإضافة المنتج
+                    {groups.length ? 'كمّل الاختيارات المطلوبة' : optionTitle + ' لإضافة المنتج'}
                   </Text>
                 )}
 

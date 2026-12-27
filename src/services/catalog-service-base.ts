@@ -1,3 +1,4 @@
+import type { OptionGroup } from '../domain/product-options';
 import {
   isV1PublicCategorySlug,
   V1_UNAVAILABLE_CATEGORY_MESSAGE,
@@ -193,6 +194,7 @@ export type CatalogProduct = {
   sku: string | null;
   barcode: string | null;
 
+  optionGroups?: OptionGroup[];
   variantTitleAr?: string | null;
   unitLabelAr:
     | string
@@ -574,6 +576,7 @@ type RawCatalogProduct = {
     | string
     | null;
 
+  option_groups?: OptionGroup[];
   variant_title_ar?: string | null;
   unit_label_ar:
     | string
@@ -986,6 +989,7 @@ function mapCatalogProduct(
     barcode:
       product.barcode,
 
+    optionGroups: product.option_groups ?? [],
     variantTitleAr: product.variant_title_ar?.trim() || null,
     unitLabelAr:
       product.unit_label_ar,
