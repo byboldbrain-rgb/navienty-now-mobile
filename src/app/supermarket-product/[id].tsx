@@ -362,7 +362,7 @@ export default function ProductDetailScreen() {
           .find(item => item.id === productId);
         if (!selected) throw new Error('Product not found in current catalog');
         if (!active) return;
-        if (selected.variants.length && isRestaurantCartCategory(loadedCatalog.store.categorySlug)) {
+        if (selected.optionGroups?.length || (selected.variants.length && isRestaurantCartCategory(loadedCatalog.store.categorySlug))) {
           router.replace({
             pathname: '/store/[id]',
             params: {

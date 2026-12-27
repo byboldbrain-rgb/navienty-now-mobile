@@ -18,7 +18,7 @@ import { NAVIENTY_NOW_COLORS } from '../../theme/navienty-now-theme';
 import { CategoryCartDockView } from '../cart/category-cart-dock';
 
 type Meal = {
-  variantId: string | null; description: string | null; icon: string | null; ageRestricted: boolean;
+  groupedOptions?: boolean; variantId: string | null; description: string | null; icon: string | null; ageRestricted: boolean;
   id: string; title: string; image: string | null; variant: string | null;
   price: number; original: number | null;
 };
@@ -120,7 +120,7 @@ function QuickAdd({ group, meal }: { group: Group; meal: Meal }) {
 }
 
 function Restaurant({ group, open, size }: {
-  group: Group; open: (id?: string) => void; size: number;
+  group: Group; open: (id?: string, options?: boolean) => void; size: number;
 }) {
   const offer = offers(group);
   return (
@@ -150,14 +150,19 @@ function Restaurant({ group, open, size }: {
           <View style={{ width: size }}>
             <View style={{ height: size }}>
               <Pressable accessibilityRole="button" accessibilityLabel={item.title}
-                onPress={() => open(item.id)}>
+                onPress={() => open(item.id, item.groupedOptions)}>
                 <Picture key={item.image} url={item.image} />
               </Pressable>
-              <QuickAdd group={group} meal={item} />
+              {item.groupedOptions ? (
+                <Pressable style={s.productAddButton} onPress={() => open(item.id, true)}
+                  accessibilityRole="button" accessibilityLabel="اختار تفاصيل المنتج">
+                  <Ionicons name="add" size={18} color={NAVIENTY_NOW_COLORS.primary} />
+                </Pressable>
+              ) : <QuickAdd group={group} meal={item} />}
             </View>
-            <Pressable accessibilityRole="button" onPress={() => open(item.id)}>
+            <Pressable accessibilityRole="button" onPress={() => open(item.id, item.groupedOptions)}>
               <Text numberOfLines={2} style={s.mealName}>
-                {item.title}{item.variant ? ' · ' + item.variant : ''}
+                {item.title}{!item.groupedOptions && item.variant ? ' · ' + item.variant : ''}
               </Text>
               <View style={s.money}>
                 {discount(item) > 0 && <View style={s.marker} />}
@@ -229,10 +234,10 @@ export default function Results({ card, areaId, close }: Props) {
           )}
           renderItem={({ item }) => (
             <Restaurant group={item} size={Math.min(144, Math.round(width * 0.268))}
-              open={mealId => {
+              open={(mealId, options) => {
                 close();
                 router.push({ pathname: '/store/[id]', params: {
-                  id: item.id, ...(mealId ? { mealId } : {}),
+                  id: item.id, ...(options ? { openOptions: '1' } : {}), ...(mealId ? { mealId } : {}),
                 } });
               }} />
           )} />
