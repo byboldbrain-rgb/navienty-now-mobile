@@ -9,19 +9,9 @@ const packageJson = JSON.parse(
   ),
 );
 
-test('iOS does not link the unused Expo UI module that imports WidgetKit', () => {
-  assert.equal(
-    Object.hasOwn(
-      packageJson.dependencies,
-      '@expo/ui',
-    ),
-    false,
-  );
-
-  assert.equal(
-    packageJson.expo?.autolinking?.ios?.exclude?.includes(
-      '@expo/ui',
-    ),
-    true,
-  );
+test('Live Activities link Expo UI and enable widget push', () => {
+  const { expo } = JSON.parse(readFileSync(new URL('../app.json',import.meta.url),'utf8'));
+  assert.ok(packageJson.dependencies['@expo/ui']);
+  assert.ok(!packageJson.expo?.autolinking?.ios?.exclude?.includes('@expo/ui'));
+  assert.ok(expo.plugins.find(plugin => plugin[0] === 'expo-widgets')?.[1].enablePushNotifications);
 });

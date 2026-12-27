@@ -216,6 +216,7 @@ export default function NotificationSettingsScreen() {
         );
 
       setPreferences(next);
+        if (!next.orderUpdatesEnabled) void import('../services/order-live').then(m => m.stopAll()).catch(() => {});
     } catch (error) {
       setErrorMessage(
         error instanceof Error
