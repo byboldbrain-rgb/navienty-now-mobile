@@ -609,14 +609,18 @@ function StoreOrderSuccessScreen() {
   const trackedId = order?.id;
   const trackedStore = order?.storeName;
   const departedAt = order?.outForDeliveryAt;
+  const trackedCategory = order ? getOrderArtworkCategory(order, {
+    name: order.storeName,
+    categorySlug: resolvedStoreArtwork.storeId === order.storeId ? resolvedStoreArtwork.categorySlug : '',
+  }) : null;
   const trackedStatus = order?.status;
   const trackedLogo = resolvedStoreArtwork.storeId === order?.storeId ? resolvedStoreArtwork.logoUrl : '';
   useEffect(() => {
     if (!trackedId || !trackedStatus || !hasHydrated) return;
     void import('../services/order-live')
-      .then(m => m.track(trackedId,trackedStatus,trackedLogo,trackedStore,departedAt))
+      .then(m => m.track(trackedId,trackedStatus,trackedLogo,trackedStore,departedAt,trackedCategory))
       .catch(() => {});
-  }, [trackedId, trackedStatus, trackedLogo, trackedStore, departedAt, hasHydrated]);
+  }, [trackedId, trackedStatus, trackedLogo, trackedStore, departedAt, trackedCategory, hasHydrated]);
 
   const refreshOrder =
     useCallback(

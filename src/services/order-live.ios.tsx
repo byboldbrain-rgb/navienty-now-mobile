@@ -11,17 +11,20 @@ import { getNotificationPreferences } from './notification-preferences-service';
 type Props = { store: string; departure: number | null; sample: number; phase: string; logoReady: boolean; id: string; status: string };
 const factory = createLiveActivity<Props>('NavientyOrder', (props: Props) => {
   'widget';
+  const symbol = props.phase === 'waiting_confirmation' ? '🕒' :
+    props.phase === 'confirmed' || props.phase === 'delivered' ? '✅' :
+    props.phase === 'cancelled' ? '❌' : props.phase === 'preparing' ? '🛍️' : '🛵';
   return {
     banner: <VStack spacing={6}><Text>Navienty Now</Text><Text>{props.status}</Text></VStack>,
-    compactLeading: <Text>🛵</Text>,
+    compactLeading: <Text>{symbol}</Text>,
     compactTrailing: <Text>Now</Text>,
     expandedCenter: <Text>{props.status}</Text>,
-    minimal: <Text>🛵</Text>,
+    minimal: <Text>{symbol}</Text>,
   };
 });
 
 const labels: Record<string,string> = {
-  'waiting-confirmation':'يتم تأكيد طلبك',
+  'waiting-confirmation':'استلمنا طلبك',
   confirmed:'طلبك اتأكد',
   preparing:'بنجهّز طلبك',
   'out-for-delivery':'طلبك في الطريق',
@@ -45,7 +48,7 @@ async function prepareLogo(id: string, url: string) {
   if (!url.startsWith('https://')) return false;
   const dir = new Directory(widgetsDirectory);
   for (const item of dir.list()) {
-    if (item instanceof File && /^order-[a-f0-9-]{36}\.img$/i.test(item.name) &&
+    if (item instanceof File && /^order-[a-f0-9-]{36}\.(img|kind)$/i.test(item.name) &&
         item.modificationTime && item.modificationTime < Date.now() - 86400000) item.delete();
   }
   if (!(await ExpoImage.prefetch(url, 'disk'))) return false;
@@ -75,9 +78,22 @@ async function shareBike() {
   }
 }
 
+// APNs replaces props on each update. Keep the category with the order artwork.
+const illustrations = require('../assets/images/order-scenes-v1.png');
+async function shareScenes(id: string, category?: string | null) {
+  if (!widgetsDirectory || !/^[0-9a-f-]{36}$/i.test(id)) return;
+  if (category) new File(widgetsDirectory, 'order-' + id + '.kind').write(category);
+  const target = new File(widgetsDirectory, 'order-scenes-v1.png');
+  if (!target.exists) {
+    const asset = await Asset.fromModule(illustrations).downloadAsync();
+    if (asset.localUri) await new File(asset.localUri).copy(target);
+  }
+}
+
 let pending = Promise.resolve();
-export function track(id:string,status:string,logo = '',store = '',departedAt?: string | null) {
+export function track(id:string,status:string,logo = '',store = '',departedAt?: string | null, category?: string | null) {
   const version = epoch;
+  const scenes = labels[status] ? shareScenes(id, category).catch(() => {}) : Promise.resolve();
   const bike = labels[status] ? shareBike().catch(() => {}) : Promise.resolve();
   const artwork = labels[status] && logo ? prepareLogo(id,logo).catch(() => false) : Promise.resolve(false);
   pending = pending.catch(() => {}).then(async () => {
@@ -86,13 +102,18 @@ export function track(id:string,status:string,logo = '',store = '',departedAt?: 
     if (!labels[status]) {
       listeners.get(id)?.remove();
       listeners.delete(id);
-      await current?.end('immediate');
+      if (current && (status === 'delivered' || status === 'cancelled')) {
+        await current.end({after:new Date(Date.now()+120000)}, {
+          id, store, phase:status, sample:Date.now()/1000, departure:null, logoReady:true,
+          status:status === 'delivered' ? 'طلبك وصل بالسلامة' : 'طلبك اتلغى',
+        });
+      } else await current?.end('immediate');
       await AsyncStorage.removeItem(key(id));
       return;
     }
     if (!(await getNotificationPreferences()).orderUpdatesEnabled) return stopAll();
     if (version !== epoch) return;
-    const logoReady = await Promise.race([Promise.all([artwork,bike]).then(([ready]) => ready), new Promise<boolean>(resolve => setTimeout(() => resolve(false), 1500))]);
+    const logoReady = await Promise.race([Promise.all([artwork,bike,scenes]).then(([ready]) => ready), new Promise<boolean>(resolve => setTimeout(() => resolve(false), 1500))]);
     if (version !== epoch) return;
     const start = Date.parse(departedAt ?? '');
     const props = {id,store,departure:Number.isFinite(start) ? start / 1000 : null,sample:Date.now()/1000,status:labels[status],phase:status.replace(/-/g,'_'),logoReady};
