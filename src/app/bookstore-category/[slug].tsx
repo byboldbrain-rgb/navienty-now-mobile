@@ -1,3 +1,4 @@
+import { ProductQuantity } from '../../components/product-quantity';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getShoppingCategoryContext, getShoppingCategoryPage, SHOPPING_CATEGORY_PAGE_SIZE } from '../../services/shopping-category-fast-service';
 import type { ShoppingHomeSnapshot } from '../../services/shopping-home-service';
@@ -1723,13 +1724,7 @@ function ProductCard({
               </Text>
             </Pressable>
 
-            <Text
-              style={
-                styles.quantityText
-              }
-            >
-              {quantity}
-            </Text>
+            <ProductQuantity productId={product.id} count={quantity} style={styles.quantityText} />
 
             <Pressable
               disabled={isStoreClosed}

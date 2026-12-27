@@ -1,3 +1,4 @@
+import { ProductQuantity, useProductQuantity } from '../../components/product-quantity';
 import { ProductSheet, useProductPhotoHeight } from '../../components/product-sheet';
 import { PRODUCT_HERO } from '../../config/product-hero';
 import { Ionicons } from '@expo/vector-icons';
@@ -212,7 +213,7 @@ function RecommendationCard({
             >
               <Text style={styles.quantityActionText}>−</Text>
             </Pressable>
-            <Text style={styles.quantityText}>{quantity}</Text>
+            <ProductQuantity productId={product.id} count={quantity} style={styles.quantityText} />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`زيادة كمية ${product.name}`}
@@ -503,6 +504,7 @@ export default function ProductDetailScreen() {
   const discount = discountFor(price, compareAt);
   const disabled = !catalog || catalog.store.isManuallyClosed || !isOpenNow(catalog.businessHours);
   const cartItems = carts[storeId]?.items ?? [];
+  const quantityLabel = useProductQuantity(product?.id, selectedQuantity);
   const selectedTotal = price * selectedQuantity;
   const selectedOldTotal = discount !== null && compareAt !== null
     ? compareAt * selectedQuantity
@@ -814,7 +816,7 @@ export default function ProductDetailScreen() {
                 >
                   <Text style={[styles.footerQuantitySymbol, selectedQuantity <= 1 && styles.footerQuantitySymbolDisabled]}>−</Text>
                 </Pressable>
-                <Text style={[styles.footerSelectedQuantity, productText.footerSelectedQuantity]} accessibilityLabel={`الكمية ${selectedQuantity}`}>{selectedQuantity}</Text>
+                <Text style={[styles.footerSelectedQuantity, productText.footerSelectedQuantity]} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`الكمية ${quantityLabel}`}>{quantityLabel}</Text>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="زيادة الكمية المختارة"
@@ -833,7 +835,7 @@ export default function ProductDetailScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={disabled
                   ? 'المتجر مغلق حاليًا'
-                  : `أضف ${selectedQuantity} من ${product.name} للسلة، الإجمالي ${formatPrice(selectedTotal, currency)}`}
+                  : `أضف ${quantityLabel} من ${product.name} للسلة، الإجمالي ${formatPrice(selectedTotal, currency)}`}
                 onPress={addToCart}
                 style={({ pressed }) => [
                   styles.footerPurchaseButton,
@@ -886,7 +888,7 @@ const productText = StyleSheet.create({
   sectionTitle: { fontSize: 15, lineHeight: 22 },
   variantName: { fontSize: 13 },
   recommendationSectionTitle: { fontSize: 17, lineHeight: 25 },
-  footerSelectedQuantity: { fontSize: 16 },
+  footerSelectedQuantity: { fontSize: 16, flexShrink: 1 },
   footerPurchaseLabel: { fontSize: 14 },
   footerPriceNow: { fontSize: 14 },
 });

@@ -1,3 +1,4 @@
+import { ProductQuantity } from '../../components/product-quantity';
 import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
 import {
@@ -655,13 +656,7 @@ function ProductCard({
               </Text>
             </Pressable>
 
-            <Text
-              style={
-                styles.quantityText
-              }
-            >
-              {quantity}
-            </Text>
+            <ProductQuantity productId={product.id} count={quantity} style={styles.quantityText} />
 
             <Pressable
               disabled={isStoreClosed}

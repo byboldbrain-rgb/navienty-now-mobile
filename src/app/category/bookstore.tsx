@@ -1,3 +1,4 @@
+import { ProductQuantity } from '../../components/product-quantity';
 import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
 import {
@@ -1689,13 +1690,7 @@ function FeaturedProductCard({
               </Text>
             </Pressable>
 
-            <Text
-              style={
-                styles.featuredQuantityValue
-              }
-            >
-              {quantity}
-            </Text>
+            <ProductQuantity productId={product.id} count={quantity} style={styles.featuredQuantityValue} />
 
             <Pressable
               disabled={

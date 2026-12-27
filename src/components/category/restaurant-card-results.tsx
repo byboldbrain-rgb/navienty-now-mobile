@@ -1,3 +1,4 @@
+import { ProductQuantity } from '../../components/product-quantity';
 import { useCartMinimumHint } from '../../hooks/use-cart-minimum-hint';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
@@ -108,7 +109,7 @@ function QuickAdd({ group, meal }: { group: Group; meal: Meal }) {
         style={({ pressed }) => [s.productQuantityButton, pressed && s.productAddButtonPressed]}>
         <Ionicons name="add" size={15} color="#fff" />
       </Pressable>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={s.productQuantityText}>{quantity}</Text>
+      <ProductQuantity productId={meal.id} count={quantity} style={s.productQuantityText} />
       <Pressable accessibilityRole="button" accessibilityLabel={`تقليل ${label}`}
         onPress={() => decrease(group.id, meal.id, meal.variantId)}
         style={({ pressed }) => [s.productQuantityButton, pressed && s.productAddButtonPressed]}>

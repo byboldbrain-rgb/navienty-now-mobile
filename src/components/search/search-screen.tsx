@@ -1,3 +1,4 @@
+import { ProductQuantity } from '../../components/product-quantity';
 import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
 // SEARCH_CATEGORY_DIRECT_NAVIGATION_V6_NO_UI_CHANGE_2026_08_29
@@ -1480,7 +1481,7 @@ function SupermarketSearchProductCard({
             >
               <Text style={styles.marketQuantityActionText}>−</Text>
             </Pressable>
-            <Text style={styles.marketQuantityValue}>{quantity}</Text>
+            <ProductQuantity productId={product.productId} count={quantity} style={styles.marketQuantityValue} />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`زيادة كمية ${product.title}`}

@@ -1,3 +1,4 @@
+import { ProductQuantity } from '../../components/product-quantity';
 import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -188,7 +189,7 @@ function ProductTile({ product, width, quantity, currency, closed, onOpen, onAdd
             <Pressable accessibilityRole="button" accessibilityLabel="تقليل الكمية" onPress={event => { event.stopPropagation(); onDecrease(); }} style={styles.quantityAction}>
               <Text style={styles.quantityActionText}>−</Text>
             </Pressable>
-            <Text style={styles.quantityText}>{quantity}</Text>
+            <ProductQuantity productId={product.id} count={quantity} style={styles.quantityText} />
             <Pressable accessibilityRole="button" accessibilityLabel="زيادة الكمية" disabled={closed} onPress={event => { event.stopPropagation(); onIncrease(); }} style={styles.quantityAction}>
               <Text style={styles.quantityActionText}>+</Text>
             </Pressable>

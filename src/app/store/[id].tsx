@@ -1,3 +1,4 @@
+import { ProductQuantity } from '../../components/product-quantity';
 import { PRODUCT_HERO } from '../../config/product-hero';
 import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
@@ -550,13 +551,7 @@ const ProductRow = memo(
                   />
                 </Pressable>
 
-                <Text
-                  style={
-                    styles.productQuantityText
-                  }
-                >
-                  {quantity}
-                </Text>
+                <ProductQuantity productId={product.id} count={quantity} style={styles.productQuantityText} />
 
                 <Pressable
                   onPress={(event) => {
@@ -2469,15 +2464,7 @@ export default function StoreScreen({
                       />
                     </Pressable>
 
-                    <Text
-                      style={
-                        styles.modalQuantityText
-                      }
-                    >
-                      {
-                        selectedProductQuantity
-                      }
-                    </Text>
+                    <ProductQuantity productId={selectedProduct.id} count={selectedProductQuantity} style={styles.modalQuantityText} />
 
                     <Pressable
                       onPress={() =>

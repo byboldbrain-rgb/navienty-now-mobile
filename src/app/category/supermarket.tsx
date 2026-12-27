@@ -1,3 +1,4 @@
+import { ProductQuantity } from '../../components/product-quantity';
 import { Ionicons } from '@expo/vector-icons';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -2083,13 +2084,7 @@ function FeaturedProductCard({
               </Text>
             </Pressable>
 
-            <Text
-              style={
-                styles.featuredQuantityValue
-              }
-            >
-              {quantity}
-            </Text>
+            <ProductQuantity productId={product.id} count={quantity} style={styles.featuredQuantityValue} />
 
             <Pressable
               disabled={

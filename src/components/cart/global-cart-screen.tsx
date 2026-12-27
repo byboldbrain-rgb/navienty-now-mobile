@@ -1,3 +1,4 @@
+import { ProductQuantity } from '../../components/product-quantity';
 import { useCartMinimumHint } from '../../hooks/use-cart-minimum-hint';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -183,7 +184,7 @@ export default function GlobalCartScreen() {
                           >
                             <Ionicons name="add" size={18} color={NAVIENTY_NOW_COLORS.primary} />
                           </Pressable>
-                          <Text style={styles.quantity}>{item.quantity}</Text>
+                          <ProductQuantity productId={item.id} count={item.quantity} style={styles.quantity} />
                           <Pressable
                             style={styles.stepButton}
                             onPress={() => decrease(group.storeId, item.id, item.variantId)}
