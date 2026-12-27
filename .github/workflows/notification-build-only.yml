@@ -1,0 +1,37 @@
+name: Notification build only
+on:
+  push:
+    branches: [codex/notification-build-fc42896]
+    paths: ['.github/workflows/notification-build-only.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            profile: notification-apk
+          - platform: ios
+            profile: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Build only
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          eas build --platform ${{ matrix.platform }} --profile ${{ matrix.profile }} --non-interactive --wait --message "Notifications test fc42896"
