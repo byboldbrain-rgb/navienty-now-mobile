@@ -607,14 +607,16 @@ function StoreOrderSuccessScreen() {
   ]);
 
   const trackedId = order?.id;
+  const trackedStore = order?.storeName;
+  const departedAt = order?.outForDeliveryAt;
   const trackedStatus = order?.status;
   const trackedLogo = resolvedStoreArtwork.storeId === order?.storeId ? resolvedStoreArtwork.logoUrl : '';
   useEffect(() => {
     if (!trackedId || !trackedStatus || !hasHydrated) return;
     void import('../services/order-live')
-      .then(m => m.track(trackedId,trackedStatus,trackedLogo))
+      .then(m => m.track(trackedId,trackedStatus,trackedLogo,trackedStore,departedAt))
       .catch(() => {});
-  }, [trackedId, trackedStatus, trackedLogo, hasHydrated]);
+  }, [trackedId, trackedStatus, trackedLogo, trackedStore, departedAt, hasHydrated]);
 
   const refreshOrder =
     useCallback(
