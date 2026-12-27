@@ -802,14 +802,20 @@ export default function PushNotificationsBridge({
       return;
     }
 
-    void registerPushNotifications({
-      requestPermission: true,
-    }).catch((error) => {
-      console.warn(
-        'Unable to enable order push notifications:',
-        error,
-      );
-    });
+    let disposed = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    async function registerForOrder(attempt = 0) {
+      try {
+        await registerPushNotifications({ requestPermission: attempt === 0 });
+      } catch {
+        const delay = [5000, 30000, 120000][attempt];
+        if (!disposed && delay) timer = setTimeout(() => {
+          if (!disposed) void registerForOrder(attempt + 1);
+        }, delay);
+      }
+    }
+    void registerForOrder();
+    return () => { disposed = true; clearTimeout(timer); };
   }, [
     enabled,
     autoRegistrationEnabled,

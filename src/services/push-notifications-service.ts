@@ -1,3 +1,4 @@
+import { supabase } from '../lib/supabase';
 import Constants, {
   ExecutionEnvironment,
 } from 'expo-constants';
@@ -275,67 +276,47 @@ async function disableRememberedPushSubscription() {
   }
 }
 
-async function registerPushNotificationsInternal(
+function reportRegistration(outcome: string) {
+  // Best effort only. Never include the device token, exception or order details.
+  void (async () => {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) return;
+    await supabase.schema('now').rpc('report_push_registration', {
+      p_platform: Platform.OS, p_outcome: outcome,
+    });
+  })().catch(() => {});
+}
+
+async function registerPushNotificationsInternal(options: PushRegistrationOptions): Promise<PushRegistrationResult> {
+  let stage = 'setup_failed';
+  try {
+    return await attemptRegistration(options, value => { stage = value; });
+  } catch (error) {
+    reportRegistration(stage);
+    throw error;
+  }
+}
+
+async function attemptRegistration(
   options: PushRegistrationOptions,
+  stage: (value: string) => void,
 ): Promise<PushRegistrationResult> {
   if (!isSupportedPlatform()) {
-    return {
-      status: 'unsupported',
-      expoPushToken: null,
-    };
+    return { status: 'unsupported', expoPushToken: null };
   }
-
-  /**
-   * Android 13+ needs at least one notification channel to exist before the
-   * notification permission flow can be presented correctly.
-   *
-   * Create the complete set before reading/requesting permission.
-   */
   await ensureNotificationChannels();
 
-  const existingPermissions =
-    await Notifications
-      .getPermissionsAsync();
-
-  let permissionStatus =
-    existingPermissions.status;
-
-  if (
-    String(permissionStatus)
-      .toLowerCase() !==
-      'granted' &&
-    options.requestPermission ===
-      true &&
-    existingPermissions.canAskAgain !==
-      false
-  ) {
-    const requestedPermissions =
-      await Notifications
-        .requestPermissionsAsync();
-
-    permissionStatus =
-      requestedPermissions.status;
+  const existingPermissions = await Notifications.getPermissionsAsync();
+  let permissionStatus = existingPermissions.status;
+  if (permissionStatus !== 'granted' && options.requestPermission && existingPermissions.canAskAgain) {
+    permissionStatus = (await Notifications.requestPermissionsAsync()).status;
   }
-
-  if (
-    String(permissionStatus)
-      .toLowerCase() !==
-    'granted'
-  ) {
+  if (permissionStatus !== 'granted') {
+    reportRegistration(permissionStatus === 'denied' ? 'permission_denied' : 'permission_pending');
     await disableRememberedPushSubscription();
-
-    return {
-      status:
-        'permission-not-granted',
-      expoPushToken: null,
-    };
+    return { status: 'permission-not-granted', expoPushToken: null };
   }
 
-  /**
-   * Local notifications remain useful in Expo Go, but production remote
-   * push registration should be tested in a Development Build/TestFlight/
-   * release build.
-   */
   if (isRunningInExpoGo()) {
     return {
       status: 'unsupported',
@@ -347,6 +328,7 @@ async function registerPushNotificationsInternal(
     getProjectId();
 
   if (!projectId) {
+    reportRegistration('project_missing');
     return {
       status:
         'project-id-missing',
@@ -362,6 +344,7 @@ async function registerPushNotificationsInternal(
    */
   await ensureAppSession();
 
+  stage('token_failed');
   const expoPushToken = (
     await Notifications
       .getExpoPushTokenAsync({
@@ -382,12 +365,14 @@ async function registerPushNotificationsInternal(
     );
   }
 
+  stage('subscription_failed');
   await registerPushSubscription({
     expoPushToken,
     projectId,
     appVersion: getAppVersion(),
   });
 
+  reportRegistration('registered');
   return {
     status: 'registered',
     expoPushToken,
@@ -427,10 +412,10 @@ export async function registerPushNotifications(
 
     if (existingAttempt) {
       const existingResult =
-        await existingAttempt;
+        await existingAttempt.catch(() => null);
 
       if (
-        existingResult.status ===
+        existingResult?.status ===
         'registered'
       ) {
         return existingResult;
