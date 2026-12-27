@@ -1,3 +1,4 @@
+import { measurementEnabled, setMeasurement } from '../services/journey';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -10,6 +11,7 @@ import {
   Alert,
   Linking,
   Pressable,
+  Switch,
   ScrollView,
   StyleSheet,
   Text,
@@ -268,6 +270,19 @@ export default function AccountScreen() {
     hasCustomerSession
       ? authState.session.user.id
       : null;
+
+  const [analyticsOn, setAnalyticsOn] = useState<boolean|null>(null);
+  const [adminId, setAdminId] = useState<string|null>(null);
+  useEffect(() => {
+    let active = true;
+    void measurementEnabled().then(on => { if(active) setAnalyticsOn(on); }).catch(()=>{});
+    if (isPermanentAccount && authUserId) {
+      void supabase.rpc('can_view_journey_v1').then(({data,error}) => {
+        if(active) setAdminId(!error && data === true ? authUserId : null);
+      });
+    }
+    return () => { active = false; };
+  }, [authUserId,isPermanentAccount]);
 
   const hasActiveDeletionRequest =
     deletionRequest?.status === 'pending' ||
@@ -669,6 +684,22 @@ export default function AccountScreen() {
           {/* PRIVACY AND TERMS                       */}
           {/* ======================================= */}
 
+          {adminId && adminId === authUserId && (
+            <Pressable style={styles.legalCard} onPress={()=>router.push('/journey-dashboard')}>
+              <Text style={{textAlign:'right',color:'#006D45',fontWeight:'700'}}>لوحة رحلة العميل</Text>
+            </Pressable>
+          )}
+          <View style={[styles.legalCard,{flexDirection:'row-reverse',alignItems:'center',gap:12}]}>
+            <View style={{flex:1}}>
+              <Text style={{textAlign:'right',fontWeight:'700'}}>تحليل استخدام التطبيق</Text>
+              <Text style={{textAlign:'right',color:'#52645D',fontSize:13}}>بنقيس الزيارات والمنتجات والسلة بمعرّف الحساب أو الضيف لتحسين تجربة الطلب. بنحتفظ بالأحداث ٩٠ يوم. إيقاف القياس على الجهاز ده مش هيأثر على طلباتك.</Text>
+            </View>
+            <Switch accessibilityLabel="تحليل استخدام التطبيق" disabled={analyticsOn===null}
+              value={analyticsOn===true} onValueChange={async on=>{
+                try { await setMeasurement(on); setAnalyticsOn(on); }
+                catch { Alert.alert('تعذّر حفظ الاختيار'); }
+              }}/>
+          </View>
           <View style={styles.legalCard}>
             <View style={styles.legalHeadingRow}>
               <View style={styles.legalIcon}>

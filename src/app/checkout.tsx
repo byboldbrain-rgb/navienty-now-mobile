@@ -1,3 +1,4 @@
+import { measure } from '../services/journey';
 import { useCartMinimumHint } from '../hooks/use-cart-minimum-hint';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -1909,6 +1910,7 @@ function StoreCheckoutScreen() {
         discardPendingOrder();
       }
 
+      measure('attempt');
       createdOrder =
         await createWhatsAppOrder({
           storeId:
@@ -2017,6 +2019,7 @@ function StoreCheckoutScreen() {
             createdOrder.accessToken,
           );
       } catch (submissionError) {
+        measure('failure');
         /*
          * The order already exists. Keep it locally and move to the visible
          * recovery screen instead of cancelling it after a transient network
@@ -2042,6 +2045,7 @@ function StoreCheckoutScreen() {
         return;
       }
 
+      measure('sent');
       confirmPendingOrder({
         ...submittedOrder,
         whatsappNumber:
@@ -2075,6 +2079,7 @@ function StoreCheckoutScreen() {
       });
 
     } catch (error) {
+      measure('failure');
       if (createdOrder) {
         try {
           await cancelPendingWhatsAppOrder(

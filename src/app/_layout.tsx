@@ -1,3 +1,4 @@
+import JourneyBridge from '../services/journey';
 import {
   Stack,
   useRouter,
@@ -1301,6 +1302,7 @@ export default function RootLayout() {
             />
           )}
 
+          <JourneyBridge startedAt={rootLayoutStartedAt} />
           {authBootstrapFinished && <OrderRealtimeBridge />}
           {authBootstrapFinished && !showBootstrapScreen && <ResumeContactSetup />}
 

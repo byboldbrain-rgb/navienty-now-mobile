@@ -1,3 +1,4 @@
+import { measure } from '../../services/journey';
 import { ProductOptionGroups } from '../../components/product-option-groups';
 import { optionSlug, toggleOption } from '../../domain/product-options';
 import { ProductQuantity } from '../../components/product-quantity';
@@ -992,6 +993,7 @@ export default function StoreScreen({
       }
 
       setPicks([]);
+      measure('product', currentStoreForActions.id, product.id);
       setSelectedProduct(product);
       setSelectedProductQuantity(1);
 

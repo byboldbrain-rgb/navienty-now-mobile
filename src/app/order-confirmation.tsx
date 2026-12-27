@@ -1,3 +1,4 @@
+import { measure } from '../services/journey';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -80,6 +81,7 @@ export default function OrderConfirmationScreen() {
           pendingOrder.whatsappMessage,
       };
 
+      measure('sent');
       confirmPendingOrder(
         orderForConfirmation,
       );
