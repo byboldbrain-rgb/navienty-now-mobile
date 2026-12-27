@@ -1,3 +1,4 @@
+import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { orderImageUrl } from '../../domain/order-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
@@ -526,9 +527,8 @@ function DeliveryBikeHero() {
     : <IosDeliveryBikeHero />;
 }
 
-// One local panorama per lighting condition. No network request on home load.
-const winterDay = require('../../assets/images/navienty-christmas-day.webp');
-const winterNight = require('../../assets/images/navienty-christmas-night.webp');
+// Keep one silhouette when the sky changes at dawn and dusk.
+const winterTrees = require('../../assets/images/navienty-christmas-trees.webp');
 
 function readWinterMood(): 'day' | 'night' | 'regular' {
   const now = new Date();
@@ -602,12 +602,49 @@ function WinterPanorama({ night }: { night:boolean }) {
     <View pointerEvents="none" style={[styles.headerTimeMoodLayer, {
       bottom: 54, backgroundColor:night ? '#10274B' : '#73C6EF',
     }]}>
+      <Svg width="100%" height="100%" viewBox="0 0 390 124" preserveAspectRatio="xMidYMid slice">
+        <Defs>
+          <LinearGradient id="sky" x1="0%" y1="0%" x2="0%" y2="100%">
+            <Stop offset="0%" stopColor={night ? '#071332' : '#208CDB'} />
+            <Stop offset="68%" stopColor={night ? '#20477F' : '#9FE1FF'} />
+            <Stop offset="100%" stopColor={night ? '#608CC1' : '#FFF5D8'} />
+          </LinearGradient>
+          <RadialGradient id="halo" cx="50%" cy="50%" r="50%">
+            <Stop offset="0%" stopColor={night ? '#BBDBFF' : '#FFE297'} stopOpacity={night ? 0.45 : 1} />
+            <Stop offset="100%" stopColor="#FFFFFF" stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect width="390" height="124" fill="url(#sky)" />
+        <Circle cx="121" cy="51" r={night ? 32 : 48} fill="url(#halo)" />
+        {night ? (
+          <>
+            {Array.from({ length: 26 }, (_, i) => (
+              <Circle key={i} cx={(i*73+13)%390} cy={(i*37+5)%84}
+                r={i%4 === 0 ? 1 : 0.55} fill="#FFFADE" />
+            ))}
+            <Path d="M125 39 A12 12 0 1 0 133 56 A11 11 0 0 1 125 39" fill="#FFF6CE" />
+          </>
+        ) : <Circle cx="121" cy="51" r="11" fill="#FFFBD7" />}
+      </Svg>
       <ExpoImage
-        source={night ? winterNight : winterDay}
+        source={winterTrees}
         contentFit="fill"
-        style={styles.headerTimeMoodBackground}
-        transition={200}
+        style={[styles.headerTimeMoodBackground, { top: '10%', height: '92%' }]}
       />
+      {night && <View style={[styles.headerTimeMoodBackground, { backgroundColor: 'rgba(9,32,86,0.26)' }]} />}
+      {night && (
+        <Svg width="100%" height="100%" style={styles.headerTimeMoodBackground}
+          viewBox="0 0 400 124" preserveAspectRatio="none">
+          <Defs>
+            <RadialGradient id="starlight" cx="50%" cy="50%" r="50%">
+              <Stop offset="0%" stopColor="#FFF8C1" />
+              <Stop offset="100%" stopColor="#FFBB49" stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          <Circle cx="35" cy="21" r="15" fill="url(#starlight)" />
+          <Circle cx="364" cy="21" r="15" fill="url(#starlight)" />
+        </Svg>
+      )}
       <Snowfall />
     </View>
   );
