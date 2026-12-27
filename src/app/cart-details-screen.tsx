@@ -1,3 +1,4 @@
+import { ProductQuantity } from '../components/product-quantity';
 import { fetchPoints, usePurchasePoints } from '../hooks/use-purchase-points';
 import { useCartMinimumHint } from '../hooks/use-cart-minimum-hint';
 import { Ionicons } from '@expo/vector-icons';
@@ -2661,13 +2662,7 @@ function StoreCartScreen() {
                         />
                       </Pressable>
 
-                      <Text
-                        style={
-                          styles.quantityText
-                        }
-                      >
-                        {item.quantity}
-                      </Text>
+                      <ProductQuantity productId={item.id} count={item.quantity} style={styles.quantityText} />
 
                       <Pressable
                         style={({ pressed }) => [

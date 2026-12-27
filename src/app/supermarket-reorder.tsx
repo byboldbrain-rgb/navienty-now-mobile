@@ -1,3 +1,4 @@
+import { ProductQuantity } from '../components/product-quantity';
 import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -199,7 +200,7 @@ function ReorderTile({
             >
               <Text style={styles.quantityAction}>−</Text>
             </Pressable>
-            <Text style={styles.quantityValue}>{quantity}</Text>
+            <ProductQuantity productId={product.id} count={quantity} style={styles.quantityValue} />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`زيادة ${product.name}`}
