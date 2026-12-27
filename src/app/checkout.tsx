@@ -1,3 +1,4 @@
+import { CartFeedback } from '../components/cart-feedback';
 import { measure } from '../services/journey';
 import { useCartMinimumHint } from '../hooks/use-cart-minimum-hint';
 import { Ionicons } from '@expo/vector-icons';
@@ -2733,6 +2734,7 @@ function StoreCheckoutScreen() {
           </View>
         </View>
 
+        <CartFeedback fee={deliveryIsAvailable && !isResolvingDelivery && deliveryResolution?.deliveryFee != null ? discountedDeliveryFee : null} />
       </ScrollView>
 
       <View

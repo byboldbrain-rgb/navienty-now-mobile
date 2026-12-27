@@ -1,3 +1,4 @@
+import { measure } from '../../services/journey';
 import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
 import {
@@ -961,6 +962,12 @@ export default function RestaurantsScreen() {
       storeCuisineKeysByStore,
       stores,
     ]);
+
+  useEffect(() => {
+    if (isLoading || errorMessage || query.trim().length < 2) return;
+    const timer = setTimeout(() => measure('lookup',undefined,undefined,visibleStores.length,query),850);
+    return () => clearTimeout(timer);
+  },[query,visibleStores.length,isLoading,errorMessage]);
 
   /*
    * Warm the memory/disk cache for the restaurants that are currently

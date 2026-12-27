@@ -25,10 +25,19 @@ test('journey records only classified screens and catalog identifiers, and respe
   assert.deepEqual(batches[0].map(e=>e.kind),['open','screen','store','cart','screen','checkout']);
   assert.equal(JSON.stringify(batches).includes('private-query'),false);
   assert.equal(new Set(batches[0].map(e=>e.sid)).size,1);
+  api.measure('lookup',undefined,undefined,0,'  بيتزا  ');
+  api.measure('lookup',undefined,undefined,0,'01012345678');
+  api.measure('lookup',undefined,undefined,0,'me@example.com');
+  api.measure('quote',undefined,undefined,35);
+  api.measure('feedback',undefined,undefined,undefined,'delivery');
+  await harness.flush();
+  assert.deepEqual(batches[1].map(e=>[e.kind,e.detail,e.amount]),[
+    ['lookup','بيتزا',0],['quote',undefined,35],['feedback','delivery',undefined],
+  ]);
   await api.setMeasurement(false);
   harness.enter('/cart-details');
   await harness.flush();
-  assert.equal(batches.length,1);
+  assert.equal(batches.length,2);
 });
 
 test('only a direct guest login carries the guest open and pending cart',async()=>{

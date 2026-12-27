@@ -17,9 +17,9 @@ let screen = 'other';
 let paused = 0;
 let sending = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
-type EventKind = 'open'|'screen'|'pulse'|'away'|'store'|'product'|'add'|'basket'|'cart'|'checkout'|'attempt'|'failure'|'sent';
+type EventKind = 'open'|'screen'|'pulse'|'away'|'store'|'product'|'add'|'basket'|'cart'|'checkout'|'attempt'|'failure'|'sent'|'feedback'|'quote'|'lookup';
 type Event = { id:string; sid:string; kind:EventKind; screen:string; platform:string;
-  store_id:string|null; product_id:string|null; amount?:number; guest_open?:string; guest_sid?:string; startup_ms?:number };
+  store_id:string|null; product_id:string|null; amount?:number; detail?:string; guest_open?:string; guest_sid?:string; startup_ms?:number };
 let queue: Event[] = [];
 const uuid = (v?:string) => v && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v) ? v : null;
 
@@ -44,13 +44,17 @@ async function flush() {
   finally { sending = false; schedule(retry ? 15000 : 800); }
 }
 
-export function measure(kind:EventKind, store?:string, product?:string, amount?:number) {
+export function measure(kind:EventKind, store?:string, product?:string, amount?:number, detail?:string) {
   if (!enabled || !visitor || !session) return;
   try {
+    if (kind === 'lookup') {
+      detail = detail?.trim().toLowerCase().replace(/ +/g,' ');
+      if (!detail || !/^[a-zء-غف-ي ]{2,36}$/.test(detail)) return;
+    } else if (kind !== 'feedback') detail = undefined;
     const id = randomUUID();
     if (kind === 'open' && guest) guestOpen = id;
     queue.push({ id, sid:session, kind, screen, platform:Platform.OS,
-      store_id:uuid(store), product_id:uuid(product), amount, startup_ms:kind==="open"?startupMs:undefined });
+      store_id:uuid(store), product_id:uuid(product), amount, detail, startup_ms:kind==="open"?startupMs:undefined });
     if (queue.length > 96) queue.shift();
     schedule(800);
   } catch { /* Metrics must never interrupt shopping. */ }

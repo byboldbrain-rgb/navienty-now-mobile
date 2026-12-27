@@ -1,3 +1,4 @@
+import { CartFeedback } from '../components/cart-feedback';
 import { ProductQuantity } from '../components/product-quantity';
 import { fetchPoints, usePurchasePoints } from '../hooks/use-purchase-points';
 import { useCartMinimumHint } from '../hooks/use-cart-minimum-hint';
@@ -3441,6 +3442,7 @@ function StoreCartScreen() {
           </View>
         </View>
 
+        <CartFeedback fee={quotedDeliveryFee == null ? null : discountedDeliveryFee} />
       </ScrollView>
 
       {/* BOTTOM CHECKOUT */}

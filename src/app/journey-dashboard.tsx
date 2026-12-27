@@ -6,10 +6,20 @@ import { supabase } from '../lib/supabase';
 
 type Ranking = {name:string; views:number; adds:number};
 type Report = Record<'visitors'|'live'|'sessions'|'returning'|'guests'|'cart'|'added'|'checkout'|'buyers'|'cartBuyers'|'abandoned'|'lost'|'orders'|'delivered'|'revenue'|'failures'|'searches'|'emptySearches'|'errors'|'avgSeconds',number> & {
+  reasons:{code:string;n:number}[]|null;
+  fees:{band:string;n:number;buyers:number}[]|null;
+  campaigns:{name:string;opened:number;orders:number;revenue:number}[]|null;
+  gaps:{name:string;views:number;buyers:number}[]|null;
+  keywords:{word:string;n:number;misses:number}[]|null;
   startup:number|null; retention:Record<string,number>|null;
   stores:Ranking[]|null; products:Ranking[]|null;
   screens:Record<string,number>|null; notifications:Record<string,number>|null;
 };
+const reasons:Record<string,string> = {
+  delivery:'التوصيل غالي',total:'الإجمالي عالي',time:'وقت التوصيل',payment:'طريقة الدفع',
+  later:'هطلب بعدين',other:'سبب تاني',failed:'مؤشر · تعثّر إرسال الطلب',checkout:'مؤشر · وصل للدفع',unknown:'بدون إجابة أو مؤشر',
+};
+const bands:Record<string,string> = {free:'مجاني',low:'حتى ٢٥ ج',medium:'أكتر من ٢٥ حتى ٥٠ ج',high:'أكتر من ٥٠ ج'};
 const labels:Record<string,string> = {
   home:'الرئيسية',cart:'السلة',checkout:'إتمام الطلب',tracking:'تتبّع الطلب',store:'المتاجر',
   product:'المنتجات',restaurants:'المطاعم',mart:'مارت',books:'المكتبة',care:'العناية',
@@ -31,6 +41,7 @@ function RankingList({title,rows}:{title:string;rows:Ranking[]|null}) {
 export default function JourneyDashboard() {
   const router=useRouter();
   const inset=useSafeAreaInsets();
+  const [campaignLimit,setCampaignLimit]=useState(10);
   const [days,setDays]=useState(1);
   const [report,set]=useState<Report|null>(null);
   const [error,fail]=useState(false);
@@ -59,7 +70,7 @@ export default function JourneyDashboard() {
     <Text style={{...s.title,fontSize:26}}>رحلة العميل</Text>
     <View style={{flexDirection:'row-reverse',gap:8}}>
       {[1,7,30].map(n=><Pressable key={n} style={{flex:1,padding:12,borderRadius:18,backgroundColor:n===days?'#006C45':'white'}}
-        onPress={()=>{if(n!==days){set(null);fail(false);setDays(n);}}}>
+        onPress={()=>{if(n!==days){set(null);fail(false);setCampaignLimit(10);setDays(n);}}}>
         <Text style={{color:n===days?'white':'#173529',textAlign:'center'}}>{n===1?'اليوم':n===7?'٧ أيام':'٣٠ يوم'}</Text>
       </Pressable>)}
     </View>
@@ -103,6 +114,35 @@ export default function JourneyDashboard() {
         <Metric label="إشعارات حملات قبلها المزوّد" value={d.notifications?.provider_accepted??0}/>
         <Metric label="فتح إشعارات الحملات" value={d.notifications?.opened??0}/>
         <Metric label="تحويلات الحملات المسجّلة" value={d.notifications?.conversion??0}/>
+      </View>
+      <View style={s.panel}>
+        <Text style={s.title}>ليه السلة اتسابِت؟</Text>
+        <Text style={s.hint}>آخر إجابة اختيارية لكل سلة متروكة. المؤشرات بتوصف اللي حصل لو مفيش إجابة.</Text>
+        {d.reasons?.map(r=><Metric key={r.code} label={reasons[r.code]} value={r.n}/>) ?? <Text style={s.hint}>مفيش سلات متروكة</Text>}
+      </View>
+      <View style={s.panel}>
+        <Text style={s.title}>التوصيل وإتمام الطلب</Text>
+        <Text style={s.hint}>آخر رسوم محسوبة بعد الخصم لكل جلسة منتهية · طلبوا / الجلسات. المقارنة وحدها ما تثبتش سبب ترك السلة.</Text>
+        {d.fees?.map(r=><Metric key={r.band} label={bands[r.band]} value={r.buyers+' / '+r.n+' · '+pct(r.buyers,r.n)}/>) ?? <Text style={s.hint}>لسه مفيش جلسات مكتملة برسوم مسجّلة</Text>}
+      </View>
+      <View style={s.panel}>
+        <Text style={s.title}>المبيعات حسب الحملة</Text>
+        <Text style={s.hint}>الحملات اللي اتفتحت في الفترة. كل طلب غير ملغي بيتنسب لآخر إشعار اتفتح قبله خلال ٢٤ ساعة. المبيعات للمسلّم بالكامل فقط.</Text>
+        {d.campaigns?.slice(0,campaignLimit).map((r,i)=><View key={i} style={{borderTopWidth:1,borderColor:'#E7EEE9',paddingTop:8}}>
+          <Metric label={r.name} value={money(r.revenue)}/>
+          <Text style={s.hint}>{r.opened} إشعار اتفتح · {r.orders} طلب</Text>
+        </View>) ?? <Text style={s.hint}>مفيش فتح حملات مسجّل</Text>}
+        {(d.campaigns?.length??0)>campaignLimit && <Pressable onPress={()=>setCampaignLimit(n=>n+10)}><Text style={s.value}>عرض حملات أكتر</Text></Pressable>}
+      </View>
+      <View style={s.panel}>
+        <Text style={s.title}>منتجات اتشافت من غير شراء</Text>
+        <Text style={s.hint}>بالترتيب حسب عدد اللي شافوا المنتج ومطلبوهوش · المشترين بعد المشاهدة / المشاهدين</Text>
+        {d.gaps?.map((r,i)=><Metric key={i} label={r.name} value={r.buyers+' / '+r.views+' · '+pct(r.buyers,r.views)}/>) ?? <Text style={s.hint}>مفيش مشاهدات بدون شراء</Text>}
+      </View>
+      <View style={s.panel}>
+        <Text style={s.title}>العملاء بيدوّروا على إيه؟</Text>
+        <Text style={s.hint}>بدون نتائج / جلسات البحث · بنعرض الكلمات المتكررة في ٣ جلسات على الأقل، والأكتر بدون نتائج الأول</Text>
+        {d.keywords?.map(r=><Metric key={r.word} label={r.word} value={r.misses+' / '+r.n}/>) ?? <Text style={s.hint}>لسه مفيش كلمات متكررة كفاية</Text>}
       </View>
       <RankingList title="أعلى المتاجر" rows={d.stores}/>
       <RankingList title="أعلى المنتجات" rows={d.products}/>
