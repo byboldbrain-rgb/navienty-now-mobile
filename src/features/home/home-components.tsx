@@ -179,7 +179,7 @@ function CategoryArtwork({
 // passing through night, morning, daytime, and sunset without ever reversing.
 // The reset happens only while the bike is fully off-screen, so the loop feels
 // like a continuous delivery route rather than a ping-pong animation.
-function IosDeliveryBikeHero({ rideX }: { rideX: Animated.Value }) {
+function IosDeliveryBikeHero({ rideX, dusk }: { rideX: Animated.Value; dusk: Animated.Value }) {
   const { width: viewportWidth } = useWindowDimensions();
   const [bounceY] = useState(
     () => new Animated.Value(0),
@@ -203,9 +203,9 @@ function IosDeliveryBikeHero({ rideX }: { rideX: Animated.Value }) {
       viewportWidth + 360,
     );
 
-    const rideAnimation = Animated.loop(
+    dusk.setValue(0);
+    const lap = (nextLight: 0 | 1) =>
       Animated.sequence([
-        Animated.delay(420),
 
         Animated.parallel([
           Animated.timing(rideX, {
@@ -248,7 +248,17 @@ function IosDeliveryBikeHero({ rideX }: { rideX: Animated.Value }) {
           duration: 0,
           useNativeDriver: true,
         }),
-      ]),
+        // Both wheels are off screen during the entire lighting change.
+        Animated.timing(dusk, {
+          toValue: nextLight,
+          duration: 420,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+          isInteraction: false,
+        }),
+      ]);
+    const rideAnimation = Animated.loop(
+      Animated.sequence([lap(1), lap(0)]),
     );
 
     const bounceAnimation = Animated.loop(
@@ -285,6 +295,7 @@ function IosDeliveryBikeHero({ rideX }: { rideX: Animated.Value }) {
     bikeLean,
     bounceY,
     rideX,
+    dusk,
     viewportWidth,
   ]);
 
@@ -321,7 +332,7 @@ function IosDeliveryBikeHero({ rideX }: { rideX: Animated.Value }) {
 
 const IOS_BIKE_RIGHT_OFFSET = 10;
 
-function AndroidDeliveryBikeHero({ rideX }: { rideX: Animated.Value }) {
+function AndroidDeliveryBikeHero({ rideX, dusk }: { rideX: Animated.Value; dusk: Animated.Value }) {
   const { width: viewportWidth } =
     useWindowDimensions();
 
@@ -372,9 +383,9 @@ function AndroidDeliveryBikeHero({ rideX }: { rideX: Animated.Value }) {
     bounceY.setValue(0);
     bikeLean.setValue(0);
 
-    const rideAnimation = Animated.loop(
+    dusk.setValue(0);
+    const lap = (nextLight: 0 | 1) =>
       Animated.sequence([
-        Animated.delay(420),
 
         Animated.parallel([
           Animated.timing(rideX, {
@@ -429,7 +440,17 @@ function AndroidDeliveryBikeHero({ rideX }: { rideX: Animated.Value }) {
           useNativeDriver: true,
           isInteraction: false,
         }),
-      ]),
+        // Both wheels are off screen during the entire lighting change.
+        Animated.timing(dusk, {
+          toValue: nextLight,
+          duration: 420,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+          isInteraction: false,
+        }),
+      ]);
+    const rideAnimation = Animated.loop(
+      Animated.sequence([lap(1), lap(0)]),
     );
 
     const bounceAnimation = Animated.loop(
@@ -470,6 +491,7 @@ function AndroidDeliveryBikeHero({ rideX }: { rideX: Animated.Value }) {
     bounceY,
     endX,
     rideX,
+    dusk,
     startX,
   ]);
 
@@ -514,10 +536,10 @@ function AndroidDeliveryBikeHero({ rideX }: { rideX: Animated.Value }) {
   );
 }
 
-function DeliveryBikeHero({ rideX }: { rideX: Animated.Value }) {
+function DeliveryBikeHero({ rideX, dusk }: { rideX: Animated.Value; dusk: Animated.Value }) {
   return Platform.OS === 'android'
-    ? <AndroidDeliveryBikeHero rideX={rideX} />
-    : <IosDeliveryBikeHero rideX={rideX} />;
+    ? <AndroidDeliveryBikeHero rideX={rideX} dusk={dusk} />
+    : <IosDeliveryBikeHero rideX={rideX} dusk={dusk} />;
 }
 
 // Keep one silhouette when the sky changes at dawn and dusk.
@@ -614,7 +636,7 @@ function WinterSky({ night }: { night:boolean }) {
   );
 }
 
-type Dusk = Animated.AnimatedInterpolation<number>;
+type Dusk = Animated.Value;
 
 function WinterPanorama({ dusk }: { dusk: Dusk }) {
   return (
@@ -804,18 +826,7 @@ export function HomeHeader() {
   const { width } = useWindowDimensions();
   const start = Platform.OS === 'android' ? width + IOS_BIKE_RIGHT_OFFSET : 0;
   const [rideX] = useState(() => new Animated.Value(start));
-  // Drive both layers from the rider's native translation. Fade back to
-  // daylight only once the rear wheel is clear of the left edge.
-  const dusk = rideX.interpolate({
-    inputRange: [
-      start - Math.max(620, width + 360),
-      start - width - 180,
-      start - width * 0.95 - 93,
-      start - width * 0.05 - 93,
-    ],
-    outputRange: [0, 1, 1, 0],
-    extrapolate: 'clamp',
-  });
+  const [dusk] = useState(() => new Animated.Value(0));
   const topInset =
     Platform.OS === 'android'
       ? (NativeStatusBar.currentHeight ?? 0)
@@ -834,7 +845,7 @@ export function HomeHeader() {
     >
       {winter ? <WinterPanorama dusk={dusk} /> : <HeaderTimeMoods />}
       <HeaderRoad dusk={winter ? dusk : undefined} />
-      <DeliveryBikeHero rideX={rideX} />
+      <DeliveryBikeHero rideX={rideX} dusk={dusk} />
       <HeaderWave />
     </View>
   );
