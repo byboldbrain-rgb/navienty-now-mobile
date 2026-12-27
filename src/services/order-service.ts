@@ -508,7 +508,13 @@ function buildSyntheticGlobalOrder(
       input?.storeId ?? '',
     storeName:
       group.orders.length > 1
-        ? `طلب من ${group.orders.length} متاجر`
+        ? `طلب من ${group.orders.map(child => {
+            const name = child.storeName?.trim();
+            return name && name !== 'متجر' ? name :
+              groups.find(item => item.storeId === child.storeId)?.storeName?.trim() ||
+              serverChildOrders.find(item => item.storeId === child.storeId)?.storeName?.trim() ||
+              'متجر';
+          }).join(' و ')}`
         : firstChild?.storeName ??
           firstStore?.storeName ??
           firstChildOrder?.storeName ??

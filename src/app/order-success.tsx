@@ -1214,7 +1214,7 @@ function StoreOrderSuccessScreen() {
                 }
               >
                 <Text
-                  numberOfLines={1}
+                  numberOfLines={order.globalOrderChildIds?.length ? undefined : 1}
                   style={
                     styles.trackingStoreName
                   }

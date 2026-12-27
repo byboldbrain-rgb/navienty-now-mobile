@@ -503,7 +503,7 @@ export function ActiveOrderTrackingCard({
       <View style={trackingStyles.mainRow}>
         <ActiveOrderStoreArtwork order={order} store={store} />
         <View style={trackingStyles.copy}>
-          <Text numberOfLines={1} style={trackingStyles.storeName}>{order.storeName}</Text>
+          <Text numberOfLines={order.globalOrderChildIds?.length ? undefined : 1} style={trackingStyles.storeName}>{order.storeName}</Text>
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}
             style={trackingStyles.statusText}>{title}</Text>
         </View>
