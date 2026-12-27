@@ -2534,12 +2534,17 @@ function StoreCheckoutScreen() {
               {isMultiStoreCheckout
                 ? groupDeliveryFee === null
                   ? (groupDeliveryError ?? 'جارٍ حساب التوصيل')
-                  : groupDeliveryFee === 0 ? 'مجاني' : formatPrice(groupDeliveryFee)
+                  : groupDeliveryFee === 0 ? 'مجاني' : formatPrice(anchorStoreDeliveryFee)
                 : !deliveryResolution || deliveryResolution.deliveryFee === null
                   ? 'جارٍ حساب التوصيل'
                   : deliveryFee === 0 ? 'مجاني' : formatPrice(deliveryFee)}
             </Text>
           </View>
+          {extraStoreFee > 0 && (
+            <Text style={{ fontSize: 12, lineHeight: 18, color: '#626965', textAlign: 'right', writingDirection: 'rtl' }}>
+              {`الإجمالي شامل ${formatPrice(extraStoreFee)} لتوصيل المتاجر الإضافية`}
+            </Text>
+          )}
 
           {voucherDiscount > 0 &&
             voucherDiscountTarget ===

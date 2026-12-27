@@ -1,3 +1,4 @@
+import { multiStoreFees } from '../domain/store-delivery-pricing';
 import { orderImageUrl } from '../domain/order-image';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -985,6 +986,8 @@ function StoreOrderSuccessScreen() {
 
   // A dedicated image for the status/tracking screen. This does not
   // change 'orders', 'home/reorder' or the Home category image.
+  const fees = multiStoreFees(order.globalOrderChildIds?.length ?? 0);
+  const additionalDelivery = order.deliveryFee === fees.delivery ? fees.extra : 0;
   const imageCategory = getOrderArtworkCategory(order, {
     name: order.storeName,
     categorySlug: resolvedStoreArtwork.categorySlug,
@@ -1721,7 +1724,7 @@ function StoreOrderSuccessScreen() {
                   }
                 >
                   {formatMoney(
-                    order.deliveryFee,
+                    order.deliveryFee - additionalDelivery,
                     order.currencySymbol,
                   )}
                 </Text>
@@ -1734,6 +1737,11 @@ function StoreOrderSuccessScreen() {
                   التوصيل
                 </Text>
               </View>
+              {additionalDelivery > 0 && (
+                <Text style={{ fontSize: 12, lineHeight: 18, color: '#626965', textAlign: 'right', writingDirection: 'rtl' }}>
+                  {`الإجمالي شامل ${formatMoney(additionalDelivery, order.currencySymbol)} لتوصيل المتاجر الإضافية`}
+                </Text>
+              )}
               {(order.paymentProcessingFee ?? 0) > 0 && (
                 <View style={styles.summaryRow}>
                   <Text style={styles.summaryValue}>{formatMoney(order.paymentProcessingFee ?? 0, order.currencySymbol)}</Text>
