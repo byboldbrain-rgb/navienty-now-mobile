@@ -1322,6 +1322,15 @@ export default function RootLayout() {
             }}
           >
             <Stack.Screen
+              name="supermarket-product/[id]"
+              options={{
+                presentation: 'transparentModal',
+                animation: 'fade',
+                gestureEnabled: false,
+                contentStyle: { backgroundColor: 'transparent' },
+              }}
+            />
+            <Stack.Screen
               name="index"
               options={{
                 headerShown:
