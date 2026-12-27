@@ -1,0 +1,31 @@
+name: Navienty Now iOS Journey TestFlight
+on:
+  push:
+    branches: ['build/ios-journey-ebb84765']
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ebb84765f8334617c67a213778a65ba953d01bde
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/journey.test.mjs
+      - name: Build iOS
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          npx --yes eas-cli@28.5.0 build --platform ios --profile production --non-interactive --wait --json > "$RUNNER_TEMP/build.json"
+          node -e 'const r=require(process.argv[1]); const b=Array.isArray(r)?r[0]:r; if(!b.id||b.status!=="FINISHED")process.exit(1); console.log("EAS_ID="+b.id);console.log("IOS_NUMBER="+b.appBuildVersion)' "$RUNNER_TEMP/build.json" | tee -a "$GITHUB_ENV"
+      - name: Submit this build to TestFlight
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes eas-cli@28.5.0 submit --platform ios --profile production --id "$EAS_ID" --non-interactive --wait
