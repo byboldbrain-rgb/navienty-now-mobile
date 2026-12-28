@@ -1,3 +1,4 @@
+import { usePageReady } from '../services/journey';
 import PurchasePoints from '../features/home/purchase-points';
 import {
   useFocusEffect,
@@ -617,6 +618,8 @@ export default function HomeScreen() {
   function openSearch() {
     router.push('/search');
   }
+
+  usePageReady('home',!isBootstrapLoading && !!bootstrap && !!effectiveLocation && !bootstrapError);
 
   if (isBootstrapLoading) {
     return <HomeLoadingSkeleton />;

@@ -1,3 +1,4 @@
+import { usePageReady } from '../../services/journey';
 import { ProductQuantity } from '../../components/product-quantity';
 import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
@@ -2242,6 +2243,8 @@ export default function BookstoreScreen() {
   const promotionProductsOverlap = Math.round(
     promotionBannerHeight * 0.55,
   );
+
+  usePageReady('books',!isLoading && !!catalog && !errorMessage);
 
   if (isLoading) {
     return (

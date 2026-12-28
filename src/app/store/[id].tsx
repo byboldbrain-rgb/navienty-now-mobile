@@ -1,4 +1,4 @@
-import { measure } from '../../services/journey';
+import { measure, usePageReady } from '../../services/journey';
 import { ProductOptionGroups } from '../../components/product-option-groups';
 import { optionSlug, toggleOption } from '../../domain/product-options';
 import { ProductQuantity } from '../../components/product-quantity';
@@ -1178,6 +1178,8 @@ export default function StoreScreen({
     void loadStoreData();
   }, [rawId, savedServiceAreaId]);
 
+
+  usePageReady('store',!isLoading && !!catalog && catalog.store.id === rawId && !errorMessage);
 
   if (isLoading) {
     return <StoreScreenSkeleton />;

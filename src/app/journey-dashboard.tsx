@@ -6,6 +6,8 @@ import { supabase } from '../lib/supabase';
 
 type Ranking = {name:string; views:number; adds:number};
 type Report = Record<'visitors'|'live'|'sessions'|'returning'|'guests'|'cart'|'added'|'checkout'|'buyers'|'cartBuyers'|'abandoned'|'lost'|'orders'|'delivered'|'revenue'|'failures'|'searches'|'emptySearches'|'errors'|'avgSeconds',number> & {
+  pageStats?:{screen:string;views:number;visitors:number;exits:number;seconds:number|null;frame_ms:number|null;ready_ms:number|null;samples:number;slow:number;bursts:number;affected:number}[]|null;
+  paths?:{origin:string;destination:string;transitions:number;visitors:number}[]|null;
   segments?:Segments;
   reasons:{code:string;n:number}[]|null;
   basketBands:(CartBand & {band:number})[]|null;
@@ -26,6 +28,8 @@ const reasons:Record<string,string> = {
 };
 const bands:Record<string,string> = {free:'مجاني',low:'حتى ٢٥ ج',medium:'أكتر من ٢٥ حتى ٥٠ ج',high:'أكتر من ٥٠ ج'};
 const labels:Record<string,string> = {
+  account:'حسابي',login:'تسجيل الدخول',signup:'إنشاء حساب',orders:'طلباتي',promo:'عرض',
+  'notification-settings':'إعدادات الإشعارات','location-picker':'تحديد الموقع','journey-dashboard':'لوحة التحليلات',
   home:'الرئيسية',cart:'السلة',checkout:'إتمام الطلب',tracking:'تتبّع الطلب',store:'المتاجر',
   product:'المنتجات',restaurants:'المطاعم',mart:'مارت',books:'المكتبة',care:'العناية',
   request:'اطلب أي حاجة',search:'البحث',other:'شاشات أخرى',
@@ -70,6 +74,45 @@ function CartStats({label,row}:{label:string;row:CartBand}) {
     {row.n<30 && <Text style={s.hint}>العينة صغيرة، النسبة مبدئية</Text>}
   </View>;
 }
+const screenName=(k:string)=>labels[k]??labels.other;
+const milliseconds=(n:number|null)=>n==null?'—':n+' مللي ثانية';
+function Behavior({d}:{d:Report}) {
+  const [tab,setTab]=useState(0);
+  const panels=['الوقت والخروج','التنقّل','السرعة','الضغطات'];
+  const rows=[...(d.pageStats??[])];
+  if(tab===2) rows.sort((a,b)=>b.slow-a.slow||(b.ready_ms??0)-(a.ready_ms??0));
+  if(tab===3) rows.sort((a,b)=>b.bursts-a.bursts);
+  return <View style={s.panel}>
+    <Text style={s.title}>سلوك الزوار وأداء الصفحات</Text>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:6}}>
+      {panels.map((name,i)=><Pressable key={name} accessibilityRole="button"
+        accessibilityState={{selected:tab===i}} onPress={()=>setTab(i)}
+        style={{backgroundColor:tab===i?'#006C45':'#EFF6F2',borderRadius:16,padding:10}}>
+        <Text style={{color:tab===i?'white':'#164332'}}>{name}</Text>
+      </Pressable>)}
+    </ScrollView>
+    {!rows.length?<Text style={s.hint}>مستنيين أول زيارة من النسخة المحدّثة مع تفعيل قياس الاستخدام</Text>:<>
+      <Text style={s.hint}>{[
+        'متوسط وقت ظهور الصفحة من غير الخلفية. الخروج هو آخر صفحة في جلسة مرّ عليها ٣٠ دقيقة بدون نشاط.',
+        'أكتر ١٢ انتقال مباشر بين الصفحات. الأرقام بتوضح عدد الانتقالات والزوار المختلفين.',
+        'وقت ظهور الواجهة تقديري من بداية عرض المسار. بنعرض الزمن اللي ٩٠٪ من القياسات ما تجاوزتوش. البطء من ثانيتين، وجاهزية البيانات متاحة لصفحات محددة.',
+        '٣ ضغطات سريعة على نفس العنصر خلال ١٫٢ ثانية. ممكن تكون مقصودة، فراجع الصفحة قبل اعتبارها مشكلة.'
+      ][tab]}</Text>
+      {tab===1?(d.paths?.map(r=><Metric key={r.origin+'-'+r.destination} label={'من '+screenName(r.origin)+' إلى '+screenName(r.destination)}
+        value={r.transitions+' · '+r.visitors+' زائر'}/>)??<Text style={s.hint}>لسه مفيش انتقالات مسجّلة</Text>):
+        rows.map(r=><View key={r.screen} style={{backgroundColor:'#F2F7F4',padding:12,borderRadius:14,gap:3}}>
+          <Metric label={screenName(r.screen)} value={r.views+' زيارة'}/>
+          {tab===0?<><Metric label="متوسط الظهور" value={r.seconds==null?'—':r.seconds+' ث'}/>
+            <Metric label="زوار مختلفين" value={r.visitors}/><Metric label="جلسات انتهت هنا" value={r.exits}/></>:
+            tab===2?<><Metric label="ظهور الواجهة" value={milliseconds(r.frame_ms)}/>
+              <Metric label={'جاهزية البيانات · '+r.samples+' قياس'} value={milliseconds(r.ready_ms)}/>
+              {(r.samples>0||r.slow>0)&&<Metric label="مرات انتظار البيانات ثانيتين أو أكتر" value={r.slow}/>}</>:
+            <><Metric label="مجموعات ضغط متكرر" value={r.bursts}/><Metric label="زوار كرروا الضغط" value={r.affected}/></>}
+        </View>)}
+    </>}
+  </View>;
+}
+
 function Pricing({d}:{d:Report}) {
   return <>
     <View style={s.panel}>
@@ -377,6 +420,7 @@ export default function JourneyDashboard() {
         <Text style={s.hint}>آخر إجابة اختيارية لكل سلة متروكة. المؤشرات بتوصف اللي حصل لو مفيش إجابة.</Text>
         {d.reasons?.map(r=><Metric key={r.code} label={reasons[r.code]} value={r.n}/>) ?? <Text style={s.hint}>مفيش سلات متروكة</Text>}
       </View>
+      <Behavior d={d}/>
       <Pricing d={d}/>
       <View style={s.panel}>
         <Text style={s.title}>المبيعات حسب الحملة</Text>

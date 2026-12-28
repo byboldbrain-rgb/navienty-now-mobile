@@ -1,3 +1,4 @@
+import { usePageReady } from '../../services/journey';
 import { ProductQuantity } from '../../components/product-quantity';
 import { Ionicons } from '@expo/vector-icons';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -2760,6 +2761,8 @@ export default function SupermarketScreen() {
       setPrefetchedBannerIds(new Set(prefetchedBannerIdsRef.current));
     }
   }
+
+  usePageReady('mart',!isLoading && !!catalog && !errorMessage);
 
   if (isLoading) {
     return (

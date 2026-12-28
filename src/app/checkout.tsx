@@ -1,5 +1,5 @@
 import { CartFeedback } from '../components/cart-feedback';
-import { measure } from '../services/journey';
+import { measure, usePageReady } from '../services/journey';
 import { useCartMinimumHint } from '../hooks/use-cart-minimum-hint';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -1542,6 +1542,8 @@ function StoreCheckoutScreen() {
     deliveryIsAvailable &&
     !isResolvingDelivery &&
     !isLoadingSpinStatus;
+
+  usePageReady('checkout',!isLoadingBootstrap && !!bootstrap && !bootstrapError && items.length > 0);
 
   /* -------------------------------- */
   /* EMPTY CART                       */

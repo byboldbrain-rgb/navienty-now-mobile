@@ -22,7 +22,7 @@ test('journey records only classified screens and catalog identifiers, and respe
   harness.enter('/search/private-query');
   harness.enter('/checkout');
   await harness.flush();
-  assert.deepEqual(batches[0].map(e=>e.kind),['open','screen','store','cart','screen','checkout']);
+  assert.deepEqual(batches[0].filter(e=>!['page','dwell','frame'].includes(e.kind)).map(e=>e.kind),['open','screen','store','cart','screen','checkout']);
   assert.equal(JSON.stringify(batches).includes('private-query'),false);
   assert.equal(new Set(batches[0].map(e=>e.sid)).size,1);
   api.measure('lookup',undefined,undefined,0,'  بيتزا  ');
@@ -64,4 +64,42 @@ test('only a direct guest login carries the guest open and pending cart',async()
   h.changeVisitor('account',false);
   assert.equal(h.events()[0].guest_open,undefined);
   await api.setMeasurement(false);
+});
+
+test('foreground time, slow content, private transitions and repeated taps',async()=>{
+  const source=readFileSync('src/services/journey.ts','utf8');
+  const js=ts.transpile(source,{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022});
+  const frames=[],api={};
+  let seq=0,now=100;
+  const mocks={__esModule:true,randomUUID:()=>String(++seq),Platform:{OS:'ios'},
+    default:{setItem:async()=>{}},useCartStore:{getState:()=>({carts:{}})}};
+  const h=Function('exports','require','Date','requestAnimationFrame',js+
+    "\nvisitor='v';return {enter,finishPage,checkpoint,events:()=>queue,ready:()=>{focused={name:screen,ready:true};markReady()}};")(
+      api,()=>mocks,{now:()=>now},fn=>frames.push(fn));
+  const paint=()=>{while(frames.length)frames.shift()();};
+  await api.setMeasurement(true);
+  h.enter('/store/private-id');
+  now+=2200;h.ready();paint();
+  const tap=(x=1)=>{
+    const nativeEvent={target:987654321,pageX:1,pageY:2,touches:[{}]};
+    api.touchStart({nativeEvent});now+=50;
+    api.touchEnd({nativeEvent:{...nativeEvent,pageX:x}});
+  };
+  tap();tap(50);tap();api.cancelTouch();tap();tap();
+  assert.equal(h.events().some(e=>e.kind==='repeat_tap'),false);
+  tap();tap();tap();tap();
+  h.checkpoint();h.finishPage();
+  now+=500000;h.enter('/search/private-text');paint();
+  now+=100;h.enter('/cart-details');paint();
+  const events=h.events(),by=k=>events.filter(e=>e.kind===k);
+  assert.equal(by('slow').length,1);
+  assert.equal(by('ready')[0].amount,2200);
+  assert.equal(by('repeat_tap').length,1);
+  assert.equal(by('dwell').reduce((s,e)=>s+e.amount,0),2750);
+  assert.equal(by('page').at(-1).detail,'search');
+  assert.equal(by('page').at(-2).detail,undefined);
+  assert.doesNotMatch(JSON.stringify(events),/private-|987654321|pageX|pageY/);
+  await api.setMeasurement(false);
+  tap();tap();tap();paint();
+  assert.equal(h.events().length,0);
 });

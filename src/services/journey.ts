@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
-import { AppState, Platform } from 'react-native';
-import { usePathname } from 'expo-router';
+import { useCallback, useEffect } from 'react';
+import { AppState, Platform, type GestureResponderEvent } from 'react-native';
+import { useFocusEffect, usePathname } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
@@ -17,7 +17,7 @@ let screen = 'other';
 let paused = 0;
 let sending = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
-type EventKind = 'open'|'screen'|'pulse'|'away'|'store'|'product'|'add'|'basket'|'cart'|'checkout'|'attempt'|'failure'|'sent'|'feedback'|'quote'|'lookup';
+type EventKind = 'open'|'screen'|'pulse'|'away'|'store'|'product'|'add'|'basket'|'cart'|'checkout'|'attempt'|'failure'|'sent'|'feedback'|'quote'|'lookup'|'page'|'frame'|'ready'|'slow'|'repeat_tap'|'dwell';
 type Event = { id:string; sid:string; kind:EventKind; screen:string; platform:string;
   store_id:string|null; product_id:string|null; amount?:number; detail?:string; guest_open?:string; guest_sid?:string; startup_ms?:number };
 let queue: Event[] = [];
@@ -50,7 +50,7 @@ export function measure(kind:EventKind, store?:string, product?:string, amount?:
     if (kind === 'lookup') {
       detail = detail?.trim().toLowerCase().replace(/ +/g,' ');
       if (!detail || !/^[a-zء-غف-ي ]{2,36}$/.test(detail)) return;
-    } else if (kind !== 'feedback') detail = undefined;
+    } else if (kind !== 'feedback' && kind !== 'page') detail = undefined;
     const id = randomUUID();
     if (kind === 'open' && guest) guestOpen = id;
     queue.push({ id, sid:session, kind, screen, platform:Platform.OS,
@@ -60,19 +60,107 @@ export function measure(kind:EventKind, store?:string, product?:string, amount?:
   } catch { /* Metrics must never interrupt shopping. */ }
 }
 
+// Only classified page names and elapsed milliseconds leave the device.
+let page: {started:number;checkpoint:number;loaded:boolean;late:boolean}|undefined;
+const dataScreens = new Set(['home','restaurants','store','checkout','books','care','mart']);
+let focused: {name:string;ready:boolean}|undefined;
+let touch: {target:unknown;x:number;y:number;time:number}|undefined;
+let taps: {target:unknown;first:number;n:number}|undefined;
+let mutedUntil=0;
+
+function resetPage() {
+  page=undefined;
+  touch=taps=undefined;
+  mutedUntil=0;
+}
+function checkpoint() {
+  if (!page) return;
+  const time=Date.now();
+  const duration=Math.min(60000,time-page.checkpoint);
+  page.checkpoint=time;
+  if (duration>0) measure('dwell',undefined,undefined,duration);
+  if (dataScreens.has(screen) && !page.loaded && !page.late && time-page.started>=2000) {
+    page.late=true;
+    measure('slow');
+  }
+}
+function finishPage(){
+  checkpoint();
+  resetPage();
+}
+function afterPaint(fn:()=>void) {
+  if (typeof requestAnimationFrame==='function')
+    requestAnimationFrame(()=>requestAnimationFrame(fn));
+}
+function markReady(){
+  const current=page;
+  if (!current || current.loaded || !focused?.ready || focused.name!==screen) return;
+  afterPaint(()=>{
+    if (page!==current || current.loaded || !focused?.ready || focused.name!==screen) return;
+    const elapsed=Math.max(0,Date.now()-current.started);
+    if (elapsed>=2000 && !current.late) { current.late=true; measure('slow'); }
+    current.loaded=true;
+    measure('ready',undefined,undefined,Math.min(elapsed,120000));
+  });
+}
+export function usePageReady(name:string, ready:boolean) {
+  useFocusEffect(useCallback(()=>{
+    const marker={name,ready};
+    focused=marker;
+    markReady();
+    return ()=>{ if (focused===marker) focused=undefined; };
+  },[name,ready]));
+}
+function beginPage(previous?:string){
+  if (!enabled || !visitor || !session || paused) return;
+  const current={started:Date.now(),checkpoint:Date.now(),loaded:false,late:false};
+  page=current;
+  measure('page',undefined,undefined,undefined,previous);
+  afterPaint(()=>{
+    if (page===current) measure('frame',undefined,undefined,Math.min(120000,Math.max(0,Date.now()-current.started)));
+  });
+  markReady();
+}
+export function touchStart({nativeEvent:e}:GestureResponderEvent) {
+  touch=undefined;
+  if (!page || paused || !enabled || ['login','signup','account','journey-dashboard'].includes(screen) || e.touches?.length!==1 || e.target==null) return;
+  touch={target:e.target,x:e.pageX,y:e.pageY,time:Date.now()};
+}
+export function cancelTouch(){touch=taps=undefined;}
+export function touchEnd({nativeEvent:e}:GestureResponderEvent) {
+  const start=touch;
+  touch=undefined;
+  const time=Date.now();
+  if (!page || !enabled || paused || time<mutedUntil || !start || start.target!==e.target ||
+      time-start.time>350 || Math.hypot(start.x-e.pageX,start.y-e.pageY)>12) {
+    taps=undefined;
+    return;
+  }
+  if (!taps || taps.target!==e.target || time-taps.first>1200) taps={target:e.target,first:time,n:0};
+  if (++taps.n===3) {
+    measure('repeat_tap');
+    mutedUntil=time+2500;
+    taps=undefined;
+  }
+}
+
 function basketValue() {
   return Object.values(useCartStore.getState().carts).reduce((sum,c) =>
     sum + c.items.reduce((n,i) => n + i.price*i.quantity,0),0);
 }
 function enter(path:string) {
+  const previous=page ? screen : undefined;
+  finishPage();
   const [section,id] = path.split('/').filter(Boolean);
   const category = ({restaurants:'restaurants',supermarket:'mart',bookstore:'books',
     'personal-care':'care','request-anything':'request'} as Record<string,string>)[id];
   screen = !section ? 'home' : section==='category' ? category || 'other'
     : section==='store' ? 'store' : section.endsWith('-product') ? 'product'
+    : ['account','login','signup','notification-settings','journey-dashboard','location-picker','orders','promo'].includes(section) ? section
     : ['cart-details','cart-details-screen','cart-picker'].includes(section) ? 'cart'
     : section==='checkout' ? 'checkout' : section==='order-success' ? 'tracking'
     : section.includes('search') ? 'search' : 'other';
+  beginPage(previous);
   if (screen==='cart' || screen==='checkout') measure(screen,undefined,undefined,basketValue());
   else if (screen==='store') measure('store',id);
   else if (screen==='product') measure('product',undefined,id);
@@ -82,6 +170,7 @@ function enter(path:string) {
 let path = '/';
 function changeVisitor(next:string, anonymous:boolean) {
   if (visitor === next && guest === anonymous) return;
+  resetPage();
   const link = enabled && guest && visitor && session && guestOpen && next && !anonymous
     && (!paused || Date.now()-paused < 1800000);
   const previous = session;
@@ -113,6 +202,7 @@ export async function measurementEnabled() {
 }
 export async function setMeasurement(on:boolean) {
   await AsyncStorage.setItem(pref,on?'0':'1');
+  resetPage();
   enabled = on;
   queue = [];
   session = '';
@@ -128,7 +218,7 @@ export default function JourneyBridge({startedAt}:{startedAt:number}) {
   useEffect(() => {
     let alive = true;
     startupMs = Math.max(0, Date.now()-startedAt);
-    paused = 0;
+    paused = AppState.currentState && AppState.currentState!=='active' ? Date.now() : 0;
     const {data} = supabase.auth.onAuthStateChange((_event,current) => {
       changeVisitor(current?.user.id ?? '', current?.user.is_anonymous === true);
     });
@@ -139,20 +229,23 @@ export default function JourneyBridge({startedAt}:{startedAt:number}) {
     }).catch(()=>{});
     const lifecycle = AppState.addEventListener('change',state => {
       if (state === 'active') {
+        if (!paused && page) return;
         const fresh = !session || (paused && Date.now()-paused >= 1800000);
         paused = 0;
         if (fresh) start(); else enter(path);
       } else if (!paused) {
+        finishPage();
         paused = Date.now();
         measure('away');
         void flush();
       }
     });
     const heartbeat = setInterval(() => {
-      if (!paused && AppState.currentState==='active') measure('pulse');
+      if (!paused && AppState.currentState==='active') { checkpoint(); measure('pulse'); }
     }, 30000);
     const unsubscribe = useCartStore.subscribe((state,prev) => {
       if (!enabled || !state.hasHydrated || !prev.hasHydrated || state.carts===prev.carts) return;
+      cancelTouch();
       const amount = basketValue();
       for (const group of Object.values(state.carts)) {
         const before = prev.carts[group.storeId]?.items ?? [];
@@ -171,6 +264,7 @@ export default function JourneyBridge({startedAt}:{startedAt:number}) {
       clearInterval(heartbeat);
       clearTimeout(timer);
       timer = undefined;
+      resetPage();
       enabled = false;
       visitor = session = guestOpen = '';
       guest = false;

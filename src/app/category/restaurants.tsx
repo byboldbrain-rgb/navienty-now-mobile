@@ -1,4 +1,4 @@
-import { measure } from '../../services/journey';
+import { measure, usePageReady } from '../../services/journey';
 import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
 import {
@@ -1053,6 +1053,8 @@ export default function RestaurantsScreen() {
   const hasActiveFilters =
     selectedCuisineKeys.length >
     0;
+
+  usePageReady('restaurants',!isLoading && !errorMessage);
 
   if (isLoading) {
     return <RestaurantsScreenSkeleton />;

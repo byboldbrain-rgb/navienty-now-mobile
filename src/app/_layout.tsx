@@ -1,4 +1,4 @@
-import JourneyBridge from '../services/journey';
+import JourneyBridge, { touchStart, touchEnd, cancelTouch } from '../services/journey';
 import {
   Stack,
   useRouter,
@@ -1267,6 +1267,9 @@ export default function RootLayout() {
   return (
     <AppQueryProvider>
       <View
+        onTouchStart={touchStart}
+        onTouchEnd={touchEnd}
+        onTouchCancel={cancelTouch}
         style={
           styles.root
         }
