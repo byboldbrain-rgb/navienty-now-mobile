@@ -479,7 +479,7 @@ export default function NotificationSettingsScreen() {
                     <SettingRow
                       title="فكّرني بالسلة"
                       icon="cart-outline"
-                      description="لو سبت منتجات في السلة، نفكّرك بعد نص ساعة من آخر نشاط. مرة واحدة بالكتير كل ٢٤ ساعة. محتاج تفعيل قياس الاستخدام."
+                      description="شغّال افتراضيًا مع العروض للحسابات المسجّلة. تقدر تقفله في أي وقت. بنفكّرك بعد نص ساعة من آخر نشاط، مرة بالكتير كل ٢٤ ساعة. محتاج تفعيل قياس الاستخدام."
                       value={!!preferences.cartRemindersEnabled}
                       disabled={savingKey !== null}
                       onValueChange={(value) => {
