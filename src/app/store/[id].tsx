@@ -1770,7 +1770,7 @@ export default function StoreScreen({
         <View style={styles.container}>
         {/* HERO */}
 
-        <View style={styles.hero}>
+        <View style={[styles.hero, currentStore.categorySlug === 'restaurants' && styles.restaurantHero]}>
           {storeCoverImage ? (
             <>
               <ExpoImage
@@ -2883,6 +2883,12 @@ const styles = StyleSheet.create({
     minHeight: 210,
     overflow: 'hidden',
     position: 'relative',
+  },
+
+  restaurantHero: {
+    width: '100%',
+    aspectRatio: 2,
+    minHeight: 0,
   },
 
   heroBackground: {
