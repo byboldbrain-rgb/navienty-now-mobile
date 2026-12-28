@@ -57,6 +57,9 @@ import { useCustomerStore } from '../../store/customer-store';
 import { NAVIENTY_NOW_COLORS } from '../../theme/navienty-now-theme';
 
 const CATEGORY_COLUMNS_PER_ROW = 3;
+const CATEGORY_ROWS_PER_COLUMN = 3;
+const CATEGORY_INDICATOR_TRACK_WIDTH = 84;
+const CATEGORY_INDICATOR_THUMB_WIDTH = 30;
 const CATEGORY_HORIZONTAL_PADDING = 16;
 const CATEGORY_COLUMN_GAP = 9;
 const PAGE_MAX_WIDTH = 560;
@@ -534,12 +537,12 @@ function findPersonalCareStorefrontSections(
   );
 }
 
-function makeCategoryRows(categories: CategoryDisplayItem[]) {
-  const rows: CategoryDisplayItem[][] = [];
-  for (let index = 0; index < categories.length; index += CATEGORY_COLUMNS_PER_ROW) {
-    rows.push(categories.slice(index, index + CATEGORY_COLUMNS_PER_ROW));
+function makeCategoryColumns(categories: CategoryDisplayItem[]) {
+  const columns: CategoryDisplayItem[][] = [];
+  for (let index = 0; index < categories.length; index += CATEGORY_ROWS_PER_COLUMN) {
+    columns.push(categories.slice(index, index + CATEGORY_ROWS_PER_COLUMN));
   }
-  return rows;
+  return columns;
 }
 
 function getCategoryFallbackIcon(
@@ -2153,6 +2156,11 @@ export default function PersonalCareScreen() {
   const { width: windowWidth } =
     useWindowDimensions();
 
+  const categoryScrollX = useRef(new Animated.Value(0)).current;
+  const [categoryViewportWidth, setCategoryViewportWidth] = useState(0);
+  const [categoryContentWidth, setCategoryContentWidth] = useState(0);
+  const categoryScrollRef =
+    useRef<ScrollView | null>(null);
 
   const [catalog, setCatalog] =
     useState<StoreCatalog | null>(null);
@@ -2525,9 +2533,11 @@ export default function PersonalCareScreen() {
   const brandBanners: SupermarketBrandBanner[] = brandQuery.data ?? [];
   const spotlightCard: ShoppingSpotlight | null = spotlightQuery.data ?? null;
 
-  const categoryRows = useMemo(
+  const categoryColumns = useMemo(
     () =>
-      makeCategoryRows(categories),
+      makeCategoryColumns(
+        categories,
+      ).reverse(),
     [categories],
   );
 
@@ -2620,6 +2630,18 @@ export default function PersonalCareScreen() {
     (pageWidth - CATEGORY_HORIZONTAL_PADDING * 2 - CATEGORY_COLUMN_GAP * (CATEGORY_COLUMNS_PER_ROW - 1)) /
       CATEGORY_COLUMNS_PER_ROW,
   );
+  const categoryMaxScroll = Math.max(
+    categoryContentWidth - categoryViewportWidth,
+    1,
+  );
+  const categoryIndicatorTranslateX = categoryScrollX.interpolate({
+    inputRange: [0, categoryMaxScroll],
+    outputRange: [
+      0,
+      CATEGORY_INDICATOR_TRACK_WIDTH - CATEGORY_INDICATOR_THUMB_WIDTH,
+    ],
+    extrapolate: 'clamp',
+  });
   const categoryCardHeight = categoryColumnWidth * 4 / 3;
   const categoryImageSize = categoryColumnWidth;
 
@@ -3010,63 +3032,118 @@ export default function PersonalCareScreen() {
               تسوق حسب الفئة
             </Text>
 
-            {categoryRows.length > 0 ? (
-              <View style={styles.categoriesGrid}>
-                {categoryRows.map((row) => (
-                  <View key={row[0].key} style={styles.categoryRow}>
-                    {row.map(
-                      (item) => (
-                        <Pressable
-                          key={
-                            item.categoryKey
-                          }
-                          accessibilityRole="button"
-                          accessibilityLabel={`فتح قسم ${item.label}`}
-                          style={( {
-                            pressed,
-                          }) => [
-                            styles.categoryItem,
-                            {
-                              width:
-                                categoryColumnWidth,
-                            height: categoryCardHeight,
-                            },
-                            pressed &&
-                              styles.categoryItemPressed,
-                          ]}
-                          onPress={() =>
-                            openCategory(
-                              item,
-                            )
-                          }
-                        >
-                          <CategoryVisual
-                            item={item}
-                            size={
-                              categoryImageSize
-                            }
-                          />
+            {categoryColumns.length >
+            0 ? (
+              <>
+                <Animated.ScrollView
+                  key="personal-care-categories-three-rows"
+                  horizontal
+                  ref={categoryScrollRef}
+                  showsHorizontalScrollIndicator={false}
+                  scrollEventThrottle={16}
+                  style={styles.categoriesScroll}
+                  contentContainerStyle={styles.categoriesRail}
+                  onLayout={(event) => {
+                    setCategoryViewportWidth(event.nativeEvent.layout.width);
+                  }}
+                  onContentSizeChange={(width) => {
+                    setCategoryContentWidth(width);
+                    // Keep the initial three categories on the right, as before.
+                    requestAnimationFrame(() => {
+                      categoryScrollRef.current?.scrollToEnd({ animated: false });
+                    });
+                  }}
+                  onScroll={Animated.event(
+                    [
+                      {
+                        nativeEvent: {
+                          contentOffset: { x: categoryScrollX },
+                        },
+                      },
+                    ],
+                    { useNativeDriver: true },
+                  )}
+                >
+                  {categoryColumns.map(
+                    (
+                      column,
+                      columnIndex,
+                    ) => (
+                      <View
+                        key={`personal-care-category-column-${columnIndex}`}
+                        style={[
+                          styles.categoryColumn,
+                          {
+                            width:
+                              categoryColumnWidth,
+                          },
+                        ]}
+                      >
+                        {column.map(
+                          (item) => (
+                            <Pressable
+                              key={
+                                item.categoryKey
+                              }
+                              accessibilityRole="button"
+                              accessibilityLabel={`فتح قسم ${item.label}`}
+                              style={( {
+                                pressed,
+                              }) => [
+                                styles.categoryItem,
+                                {
+                                  width:
+                                    categoryColumnWidth,
+                                height: categoryCardHeight,
+                                },
+                                pressed &&
+                                  styles.categoryItemPressed,
+                              ]}
+                              onPress={() =>
+                                openCategory(
+                                  item,
+                                )
+                              }
+                            >
+                              <CategoryVisual
+                                item={item}
+                                size={
+                                  categoryImageSize
+                                }
+                              />
 
-                          <Text
-                            style={[
-                              styles.categoryLabel,
-                              {
-                                width:
-                                  categoryColumnWidth,
-                              },
-                            ]}
-                            numberOfLines={
-                              2
-                            }
-                          >
-                            {item.label}
-                          </Text>
-                        </Pressable>
-                      ),
-                    )}
+                              <Text
+                                style={[
+                                  styles.categoryLabel,
+                                  {
+                                    width:
+                                      categoryColumnWidth,
+                                  },
+                                ]}
+                                numberOfLines={
+                                  2
+                                }
+                              >
+                                {item.label}
+                              </Text>
+                            </Pressable>
+                          ),
+                        )}
+                      </View>
+                    ),
+                  )}
+                </Animated.ScrollView>
+                {categoryContentWidth > categoryViewportWidth + 1 && categoryViewportWidth > 0 ? (
+                  <View style={styles.categoryPagination}>
+                    <Animated.View
+                      style={[
+                        styles.categoryPaginationActive,
+                        { transform: [{ translateX: categoryIndicatorTranslateX }] },
+                      ]}
+                    />
                   </View>
-                ))}
-              </View>
+                ) : null}
+              </>
             ) : (
               <View
                 style={
@@ -3334,15 +3411,37 @@ const styles = StyleSheet.create({
     width: '100%',
   },
 
-  categoriesGrid: {
+  categoriesScroll: {
+    direction: 'ltr',
+  },
+
+  categoriesRail: {
+    direction: 'ltr',
+    flexDirection: 'row',
     gap: CATEGORY_COLUMN_GAP,
     paddingHorizontal: CATEGORY_HORIZONTAL_PADDING,
   },
-  categoryRow: {
-    direction: 'ltr',
-    flexDirection: 'row-reverse',
-    gap: CATEGORY_COLUMN_GAP,
+  categoryPagination: {
+    alignSelf: 'center',
+    backgroundColor: '#E6E6E6',
+    borderRadius: 3,
+    height: 5,
+    marginTop: 18,
+    overflow: 'hidden',
+    position: 'relative',
+    width: CATEGORY_INDICATOR_TRACK_WIDTH,
   },
+
+  categoryPaginationActive: {
+    backgroundColor: '#151515',
+    borderRadius: 3,
+    height: 5,
+    left: 0,
+    position: 'absolute',
+    top: 0,
+    width: CATEGORY_INDICATOR_THUMB_WIDTH,
+  },
+  categoryColumn: { gap: CATEGORY_COLUMN_GAP },
   categoryItem: {
     backgroundColor: '#F5F0E9',
     borderColor: '#ECE9E5',
