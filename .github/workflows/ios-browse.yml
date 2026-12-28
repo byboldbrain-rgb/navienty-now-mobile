@@ -8,6 +8,9 @@ jobs:
   ios:
     runs-on: ubuntu-latest
     timeout-minutes: 110
+    env:
+      EXPO_APPLE_TEAM_ID: DUMLQ2QZA7
+      EXPO_APPLE_TEAM_TYPE: INDIVIDUAL
     steps:
       - uses: actions/checkout@v5
         with:
