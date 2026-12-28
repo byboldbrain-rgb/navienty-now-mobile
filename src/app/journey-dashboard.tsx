@@ -128,14 +128,23 @@ function WinbackPreview() {
     {failed && <Text style={s.hint}>تعذّر تحميل المعاينة. راجع الاتصال وصلاحيات الحساب.</Text>}
     {preview && !busy && <>
       <Metric label="عملاء مطابقون لشروط المعاينة" value={preview.total}/>
-      <Text style={s.hint}>توقيت شخصي لو العميل طلب مرتين على الأقل في نفس الساعة، وإلا بنقترح أكتر ساعة طلب في الهضبة. الرسائل أمثلة لكل شريحة.</Text>
+      <Text style={s.hint}>بندي الأولوية للساعة اللي العميل طلب فيها مرتين أو أكتر. باقي المواعيد بتتوزّع حسب نشاط الطلبات في الهضبة. الرسائل أمثلة لكل شريحة.</Text>
       {preview.groups.map(g=><View key={g.segment} style={{backgroundColor:'#F2F7F4',padding:12,borderRadius:14,gap:4}}>
         <Metric label={winbackLabels[g.segment]} value={g.n}/>
         <Text style={s.hint}>توقيت شخصي {g.tailored} · تقديري {g.n-g.tailored}</Text>
         <Text style={{...s.label,fontWeight:'700'}}>{g.title}</Text>
         <Text style={s.label}>{g.body}</Text>
       </View>)}
-      {preview.slots.map(r=><Metric key={r.slot} label={r.slot} value={r.n}/>)}
+      {preview.slots.length>0 && <>
+        <Text style={s.title}>المواعيد المقترحة</Text>
+        <Text style={s.hint}>بحد أقصى ١٥ عميل كل نص ساعة · من ١٢ ظهرًا لـ ١٠ مساءً</Text>
+        {preview.slots.map(r=><View key={r.slot}>
+          <Metric label={r.slot} value={r.n+' / 15'}/>
+          <View style={{height:5,borderRadius:4,backgroundColor:'#EDF2EF',alignItems:'flex-end'}}>
+            <View style={{height:5,borderRadius:4,backgroundColor:'#008553',width:`${100*r.n/15}%`}}/>
+          </View>
+        </View>)}
+      </>}
     </>}
   </View>;
 }

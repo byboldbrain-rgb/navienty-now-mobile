@@ -11,6 +11,12 @@ begin
  or (w.send_at at time zone 'Africa/Cairo')::time not between time '12:00' and time '22:00'
  or exists(select from now.customer_notification_preferences p where p.user_id=w.customer and (not p.offers_enabled or p.marketing_opted_out_at is not null)))
  then raise exception 'invalid candidate';end if;
+ if exists(select from now.winback_candidates_v1(now()) group by send_at
+   having count(*)>15 or extract(minute from send_at at time zone 'Africa/Cairo') not in (0,30))
+ then raise exception 'slot limit'; end if;
+ if exists(select from now.winback_candidates_v1(now()) w where
+   (now.get_store_open_status(w.store_id,w.send_at)->>'is_open_now')::boolean is not true)
+ then raise exception 'closed restaurant'; end if;
  if has_function_privilege('authenticated','now.winback_candidates_v1(timestamptz)','execute')
  or has_function_privilege('anon','now.winback_preview_v1()','execute') then raise exception 'access';end if;
 end $test$;
