@@ -93,6 +93,53 @@ function CustomerSegments({data,days}:{data:Segments;days:number}) {
   </>;
 }
 
+type Preview = {
+  total:number;
+  groups:{segment:string;n:number;tailored:number;title:string;body:string}[];
+  slots:{slot:string;n:number}[];
+};
+const winbackLabels:Record<string,string>={
+  vip_lost:'VIP · غياب ٣٠ يوم أو أكتر',lost:'غياب ٣٠ يوم أو أكتر · غير VIP',
+  inactive:'خامل · ١٤–٢٩ يوم',risk:'معرّض للفقد · ٧–١٣ يوم',second:'طلب واحد · من ٣ لأقل من ٧ أيام',
+};
+
+function WinbackPreview() {
+  const [preview,setPreview]=useState<Preview|null>(null);
+  const [busy,setBusy]=useState(false);
+  const [failed,setFailed]=useState(false);
+  async function refresh(){
+    if(busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const {data,error}=await supabase.rpc('winback_preview_v1');
+      if(error||!data) throw Error();
+      setPreview(data as Preview);
+    } catch {setFailed(true);setPreview(null);}
+    finally {setBusy(false);}
+  }
+  return <View style={s.panel}>
+    <Text style={s.title}>استرجاع العملاء · مطاعم الهضبة</Text>
+    <Text style={s.hint}>معاينة فقط من سجل الطلبات الكامل. مفيش إرسال أو خصومات. الموعد المقترح بتوقيت القاهرة، وبننتقل لبكرة من ٩:٥٠ مساءً.</Text>
+    <Pressable accessibilityRole="button" disabled={busy} onPress={()=>void refresh()}
+      style={{backgroundColor:'#006C45',padding:13,borderRadius:16,opacity:busy?0.65:1}}>
+      <Text style={{textAlign:'center',fontWeight:'700',color:'#FFF'}}>{busy?'جاري الحساب…':preview?'تحديث المعاينة':'معاينة الرسائل والمواعيد'}</Text>
+    </Pressable>
+    {failed && <Text style={s.hint}>تعذّر تحميل المعاينة. راجع الاتصال وصلاحيات الحساب.</Text>}
+    {preview && !busy && <>
+      <Metric label="عملاء مطابقون لشروط المعاينة" value={preview.total}/>
+      <Text style={s.hint}>توقيت شخصي لو العميل طلب مرتين على الأقل في نفس الساعة، وإلا بنقترح أكتر ساعة طلب في الهضبة. الرسائل أمثلة لكل شريحة.</Text>
+      {preview.groups.map(g=><View key={g.segment} style={{backgroundColor:'#F2F7F4',padding:12,borderRadius:14,gap:4}}>
+        <Metric label={winbackLabels[g.segment]} value={g.n}/>
+        <Text style={s.hint}>توقيت شخصي {g.tailored} · تقديري {g.n-g.tailored}</Text>
+        <Text style={{...s.label,fontWeight:'700'}}>{g.title}</Text>
+        <Text style={s.label}>{g.body}</Text>
+      </View>)}
+      {preview.slots.map(r=><Metric key={r.slot} label={r.slot} value={r.n}/>)}
+    </>}
+  </View>;
+}
+
 export default function JourneyDashboard() {
   const router=useRouter();
   const inset=useSafeAreaInsets();
@@ -156,6 +203,7 @@ export default function JourneyDashboard() {
         <Metric label="قيمة المنتجات المتروكة" value={money(d.lost)}/>
       </View>
       {d.segments && <CustomerSegments data={d.segments} days={days}/>}
+      <WinbackPreview/>
       <View style={s.panel}><Text style={s.title}>العودة بعد أول زيارة مرصودة</Text>
         <Text style={s.hint}>أيام القياس المكتملة حتى أمس · — تعني إن البيانات لسه مش كفاية</Text>
         {[1,7,30].map(n=><Metric key={n} label={'اليوم '+n} value={d.retention?.[n]==null?'—':d.retention[n]+'%'}/>)}
