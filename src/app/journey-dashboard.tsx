@@ -93,7 +93,9 @@ function CustomerSegments({data,days}:{data:Segments;days:number}) {
   </>;
 }
 
+type Library = Record<string,{title:string;body:string}[]>;
 type Preview = {
+  library?:Library;
   total:number;
   groups:{segment:string;n:number;tailored:number;title:string;body:string}[];
   slots:{slot:string;n:number}[];
@@ -102,6 +104,33 @@ const winbackLabels:Record<string,string>={
   vip_lost:'VIP · غياب ٣٠ يوم أو أكتر',lost:'غياب ٣٠ يوم أو أكتر · غير VIP',
   inactive:'خامل · ١٤–٢٩ يوم',risk:'معرّض للفقد · ٧–١٣ يوم',second:'طلب واحد · من ٣ لأقل من ٧ أيام',
 };
+
+function CopyLibrary({library}:{library:Library}) {
+  const [section,setSection]=useState('risk');
+  const [index,setIndex]=useState(0);
+  const rows=library[section]??[];
+  const row=rows[index];
+  return <View style={{gap:10}}>
+    <Text style={s.title}>بنك الرسائل</Text>
+    <Text style={s.hint}>فريكة والشاورما أمثلة للتوضيح. الرسالة بتتغيّر كل أسبوع حسب العميل وشريحته، والتقليب هنا للعرض بس.</Text>
+    <View style={{flexDirection:'row-reverse',flexWrap:'wrap',gap:6}}>
+      {Object.entries(winbackLabels).map(([key,name])=><Pressable key={key} accessibilityRole="button"
+        accessibilityState={{selected:section===key}} onPress={()=>{setSection(key);setIndex(0);}}
+        style={{padding:10,borderRadius:14,backgroundColor:section===key?'#006C45':'#EDF2EF'}}>
+        <Text style={{color:section===key?'white':'#164332'}}>{name}</Text>
+      </Pressable>)}
+    </View>
+    {row && <View style={{padding:14,borderRadius:16,backgroundColor:'#F2F7F4',gap:8}}>
+      <Text style={{...s.label,fontWeight:'700'}}>{row.title}</Text>
+      <Text style={s.label}>{row.body}</Text>
+      <View style={s.row}>
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={()=>setIndex((index+rows.length-1)%rows.length)}><Text style={s.value}>السابق</Text></Pressable>
+        <Text style={s.hint}>{index+1} من {rows.length}</Text>
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={()=>setIndex((index+1)%rows.length)}><Text style={s.value}>التالي</Text></Pressable>
+      </View>
+    </View>}
+  </View>;
+}
 
 function WinbackPreview() {
   const [preview,setPreview]=useState<Preview|null>(null);
@@ -135,6 +164,7 @@ function WinbackPreview() {
         <Text style={{...s.label,fontWeight:'700'}}>{g.title}</Text>
         <Text style={s.label}>{g.body}</Text>
       </View>)}
+      {preview.library && <CopyLibrary library={preview.library}/>}
       {preview.slots.length>0 && <>
         <Text style={s.title}>المواعيد المقترحة</Text>
         <Text style={s.hint}>بحد أقصى ١٥ عميل كل نص ساعة · من ١٢ ظهرًا لـ ١٠ مساءً</Text>
