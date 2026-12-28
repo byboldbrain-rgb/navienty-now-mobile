@@ -64,6 +64,7 @@ import {
   type SupermarketMediaCard,
 } from '../../services/supermarket-campaign-service';
 import { useCartStore } from '../../store/cart-store';
+import { useAuthSession } from '../../hooks/use-auth-session';
 import { useCustomerStore } from '../../store/customer-store';
 import { NAVIENTY_NOW_COLORS } from '../../theme/navienty-now-theme';
 
@@ -2349,10 +2350,10 @@ export default function SupermarketScreen() {
   const [categoryViewportWidth, setCategoryViewportWidth] = useState(0);
   const [categoryContentWidth, setCategoryContentWidth] = useState(0);
 
-  const [reorderedProductIds, setReorderedProductIds] = useState<string[]>([]);
-  const [isReorderLoading, setIsReorderLoading] = useState(false);
-  const [reorderError, setReorderError] = useState(false);
-  const [reorderRetryKey, setReorderRetryKey] = useState(0);
+  const auth = useAuthSession();
+  const reorderUser = auth.status === 'signedIn' || auth.status === 'anonymous'
+    ? auth.session.user.id : null;
+  const [history, setHistory] = useState<{ owner: string; store: string; ids: string[] } | null>(null);
 
   const savedServiceAreaId = useCustomerStore(
     (state) => state.locationServiceAreaId,
@@ -2454,11 +2455,8 @@ export default function SupermarketScreen() {
   // Never show an arbitrary product as though the customer bought it.
   useEffect(() => {
     const activeStoreId = catalog?.store.id;
-    if (!activeStoreId) return;
+    if (!activeStoreId || !reorderUser) return;
     let alive = true;
-    setIsReorderLoading(true);
-    setReorderError(false);
-    setReorderedProductIds([]);
 
     void getMyOrders()
       .then((orders) => {
@@ -2480,17 +2478,20 @@ export default function SupermarketScreen() {
             }
           }
         }
-        setReorderedProductIds(ids);
+        setHistory({ owner: reorderUser, store: activeStoreId, ids });
       })
       .catch(() => {
-        if (alive) setReorderError(true);
-      })
-      .finally(() => {
-        if (alive) setIsReorderLoading(false);
+        if (alive) setHistory(null);
       });
 
     return () => { alive = false; };
-  }, [catalog?.store.id, reorderRetryKey]);
+  }, [catalog?.store.id, reorderUser]);
+
+  const reorderedProductIds = useMemo(
+    () => history && history.owner === reorderUser && history.store === catalog?.store.id
+      ? history.ids : [],
+    [history, reorderUser, catalog?.store.id],
+  );
 
   const categories =
     useMemo<
@@ -3366,10 +3367,9 @@ export default function SupermarketScreen() {
             />
           ) : null}
 
-          {/* Personalized reorder preview: "عرض الكل" opens its own screen. */}
-          <View style={styles.reorderSection}>
-            <View style={styles.reorderHeader}>
-              {reorderProducts.length > 0 ? (
+          {reorderProducts.length > 0 ? (
+            <View style={styles.reorderSection}>
+              <View style={styles.reorderHeader}>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="عرض كل المنتجات التي طلبتها سابقًا"
@@ -3382,28 +3382,8 @@ export default function SupermarketScreen() {
                 >
                   <Text style={styles.reorderAllText}>عرض الكل</Text>
                 </Pressable>
-              ) : <View />}
-              <Text style={styles.reorderTitle}>اطلب من جديد</Text>
-            </View>
-
-            {isReorderLoading || (reorderedProductIds.length > 0 && previewQuery.isPending) ? (
-              <ActivityIndicator style={styles.reorderLoading} size="small" color="#00B14F" />
-            ) : reorderError || (reorderedProductIds.length > 0 && previewQuery.isError) ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  if (reorderError) setReorderRetryKey(value => value + 1);
-                  else void previewQuery.refetch();
-                }}
-                style={styles.reorderMessageContainer}
-              >
-                <Text style={styles.reorderMessage}>مش قادرين نعرض المنتجات اللي طلبتها دلوقتي — اضغط لإعادة المحاولة</Text>
-              </Pressable>
-            ) : reorderProducts.length === 0 ? (
-              <View style={styles.reorderMessageContainer}>
-                <Text style={styles.reorderMessage}>أول ما تطلب من الماركت، المنتجات اللي طلبتها هتظهر هنا.</Text>
+                <Text style={styles.reorderTitle}>اطلب من جديد</Text>
               </View>
-            ) : (
               <ScrollView
                 horizontal
                 nestedScrollEnabled
@@ -3420,8 +3400,8 @@ export default function SupermarketScreen() {
                   .reverse()
                   .map(renderReorderProduct)}
               </ScrollView>
-            )}
-          </View>
+            </View>
+          ) : null}
 
           {spotlightCard ? (
             <View
@@ -3923,22 +3903,6 @@ const styles =
       paddingHorizontal: 16,
       paddingBottom: 8,
     },
-    reorderLoading: { marginVertical: 22 },
-    reorderMessageContainer: {
-      backgroundColor: '#F8F8F8',
-      borderRadius: 13,
-      paddingVertical: 18,
-      paddingHorizontal: 18,
-      marginHorizontal: 16,
-    },
-    reorderMessage: {
-      color: '#777777',
-      fontSize: 13,
-      lineHeight: 21,
-      textAlign: 'right',
-      writingDirection: 'rtl',
-    },
-
     // Independent DB-driven spotlight card below the reorder section.
     spotlightSection: {
       marginHorizontal: 16,
