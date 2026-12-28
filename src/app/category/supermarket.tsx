@@ -1,3 +1,4 @@
+import { categoryCover } from '../../config/category-covers';
 import { usePageReady } from '../../services/journey';
 import { ProductQuantity } from '../../components/product-quantity';
 import { Ionicons } from '@expo/vector-icons';
@@ -1932,15 +1933,14 @@ function CategoryVisual({
   item: CategoryDisplayItem;
 }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const cover = categoryCover('supermarket', item.key, item.imageUrl);
   return (
     <View style={styles.categoryImageBox}>
-      {item.imageUrl && failedUrl !== item.imageUrl ? (
+      {cover != null || (item.imageUrl && failedUrl !== item.imageUrl) ? (
         <Image
-          defaultSource={item.imageSource ?? undefined}
+          defaultSource={cover ?? item.imageSource ?? undefined}
           onError={() => setFailedUrl(item.imageUrl)}
-          source={{
-            uri: item.imageUrl,
-          }}
+          source={cover ?? { uri: item.imageUrl ?? undefined }}
           style={styles.categoryImage}
           resizeMode="cover"
         />

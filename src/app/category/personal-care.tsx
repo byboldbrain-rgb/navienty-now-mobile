@@ -1,3 +1,4 @@
+import { bundledCover, categoryCover } from '../../config/category-covers';
 import { usePageReady } from '../../services/journey';
 import { ProductQuantity } from '../../components/product-quantity';
 import { Ionicons } from '@expo/vector-icons';
@@ -151,27 +152,9 @@ const PERSONAL_CARE_CATEGORY_IMAGES: Partial<
   ),
 };
 
-/*
- * Warm the local category images while the catalog is loading.
- *
- * The supermarket screen already reaches its category image sources through
- * a very direct path. Personal care does more catalog/category resolution
- * before those images are mounted, which can make large WebP files visibly
- * pop in a little later on a cold start.
- *
- * Keeping these exact local sources mounted invisibly during the skeleton
- * lets the native image pipeline decode/cache them in parallel with the API
- * calls, without adding a new package or changing the visible design.
- */
-const PERSONAL_CARE_CATEGORY_IMAGE_SOURCES =
-  Object.values(
-    PERSONAL_CARE_CATEGORY_IMAGES,
-  ).filter(
-    (
-      source,
-    ): source is ImageSourcePropType =>
-      Boolean(source),
-  );
+const PERSONAL_CARE_CATEGORY_IMAGE_SOURCES = Object.entries(PERSONAL_CARE_CATEGORY_IMAGES)
+  .map(([key, source]) => categoryCover('personal-care', key) ?? source)
+  .filter((source): source is ImageSourcePropType => Boolean(source));
 
 type PersonalCareCategoryDefinition = {
   key: string;
@@ -716,7 +699,7 @@ function prefetchPersonalCareImages(
     new Set(
       urls.filter(
         (url): url is string =>
-          Boolean(url?.trim()),
+          Boolean(url?.trim()) && bundledCover(url) == null,
       ),
     ),
   );
@@ -1246,21 +1229,20 @@ function CategoryVisual({
   item: CategoryDisplayItem;
   size: number;
 }) {
+  const cover = categoryCover('personal-care', item.key, item.imageUrl);
   return (
     <View
       style={styles.categoryImageBox}
     >
-      {item.imageUrl ? (
+      {cover != null || item.imageUrl ? (
         <ExpoImage
-          source={{
-            uri: item.imageUrl,
-          }}
+          source={cover ?? { uri: item.imageUrl ?? undefined }}
           style={styles.categoryImage}
           contentFit="cover"
           cachePolicy="memory-disk"
           priority="high"
           recyclingKey={`personal-care-category-${item.categoryKey}`}
-          transition={100}
+          transition={cover != null ? 0 : 100}
         />
       ) : item.imageSource ? (
         <ExpoImage

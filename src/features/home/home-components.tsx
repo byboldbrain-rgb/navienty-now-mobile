@@ -1,3 +1,4 @@
+import { categoryCover } from '../../config/category-covers';
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { orderImageUrl } from '../../domain/order-image';
 import { Ionicons } from '@expo/vector-icons';
@@ -100,8 +101,9 @@ function CategoryArtwork({
   const remoteImageUrl =
     category.image_url?.trim() ?? '';
 
+  const cover = categoryCover('home', category.slug, remoteImageUrl);
   const shouldShowRemoteImage =
-    remoteImageUrl.length > 0 &&
+    (cover != null || remoteImageUrl.length > 0) &&
     !remoteImageFailed;
 
   const localImageSource =
@@ -135,9 +137,7 @@ function CategoryArtwork({
           }
           cachePolicy="memory-disk"
           contentFit="contain"
-          source={{
-            uri: remoteImageUrl,
-          }}
+          source={cover ?? { uri: remoteImageUrl }}
           style={[
             styles.categoryImage,
             category.slug === 'supermarket' && {

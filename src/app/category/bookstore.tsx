@@ -1,3 +1,4 @@
+import { bundledCover, categoryCover } from '../../config/category-covers';
 import { usePageReady } from '../../services/journey';
 import { ProductQuantity } from '../../components/product-quantity';
 import { Ionicons } from '@expo/vector-icons';
@@ -313,7 +314,7 @@ function prefetchBookstoreImageUrls(
     new Set(
       urls.filter(
         (url): url is string =>
-          Boolean(url?.trim()),
+          Boolean(url?.trim()) && bundledCover(url) == null,
       ),
     ),
   );
@@ -1528,21 +1529,20 @@ function CategoryVisual({
   item: CategoryDisplayItem;
   size: number;
 }) {
+  const cover = categoryCover('bookstore', item.key, item.imageUrl);
   return (
     <View
       style={styles.categoryImageBox}
     >
-      {item.imageUrl ? (
+      {cover != null || item.imageUrl ? (
         <ExpoImage
-          source={{
-            uri: item.imageUrl,
-          }}
+          source={cover ?? { uri: item.imageUrl ?? undefined }}
           style={styles.categoryImage}
           contentFit="cover"
           cachePolicy="memory-disk"
           priority="high"
           recyclingKey={`bookstore-category-${item.key}`}
-          transition={100}
+          transition={cover != null ? 0 : 100}
         />
       ) : item.imageSource ? (
         <ExpoImage
