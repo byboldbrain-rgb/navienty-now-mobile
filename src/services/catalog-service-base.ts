@@ -123,7 +123,9 @@ export type StoreSummary = {
     | number
     | null;
 
-  menuDiscount?: { percent: number; uniform: boolean } | null;
+  exclusiveLabel?: string | null;
+  menuDiscountLabel?: string | null;
+  menuDiscount?: { displayPercent?: number; percent: number; uniform: boolean } | null;
   isFeatured: boolean;
   isManuallyClosed: boolean;
 
@@ -499,6 +501,8 @@ type RawStoreSummary = {
   estimated_delivery_minutes:
     NumericValue;
 
+  exclusive_label_ar?: string | null;
+  discount_label_ar?: string | null;
   menu_discount?: StoreSummary['menuDiscount'];
   is_featured: boolean;
 
@@ -883,6 +887,8 @@ function mapStoreSummary(
           .estimated_delivery_minutes,
       ),
 
+    exclusiveLabel: store.exclusive_label_ar,
+    menuDiscountLabel: store.discount_label_ar,
     menuDiscount: store.menu_discount ?? null,
     isFeatured:
       store.is_featured,

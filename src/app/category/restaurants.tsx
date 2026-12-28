@@ -1,3 +1,4 @@
+import { RestaurantBadges, restaurantDeal } from '../../components/restaurant-badges';
 import { measure, usePageReady } from '../../services/journey';
 import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
@@ -1327,7 +1328,9 @@ export default function RestaurantsScreen() {
               );
 
             // Match the fee for the customer's selected delivery area.
-            const discount = discountLabel(store);
+            const discount = store.isManuallyClosed ? '' : restaurantDeal(
+              store.menuDiscountLabel, store.menuDiscount?.displayPercent ?? store.menuDiscount?.percent,
+            );
             const hasFreeDelivery =
               Boolean(savedServiceAreaId) &&
               store.hasExplicitDeliveryFee === true &&
@@ -1343,7 +1346,7 @@ export default function RestaurantsScreen() {
                   accessibilityLabel={
                     store.isManuallyClosed
                       ? `${store.name} مغلق`
-                      : [`فتح ${store.name}`, discount].filter(Boolean).join('، ')
+                      : [`فتح ${store.name}`, discount, store.exclusiveLabel].filter(Boolean).join('، ')
                   }
                   accessibilityRole="button"
                   style={({
@@ -1474,20 +1477,14 @@ export default function RestaurantsScreen() {
                       </View>
                     )}
 
-                    {hasFreeDelivery || discount ? (
+                    <RestaurantBadges deal={discount} exclusive={store.exclusiveLabel} alignEnd />
+                    {hasFreeDelivery && (
                       <View style={styles.offerRow}>
-                        {hasFreeDelivery && (
-                          <View style={styles.offerBadge}>
-                            <Text style={styles.offerBadgeText}>توصيل مجاني</Text>
-                          </View>
-                        )}
-                        {discount ? (
-                          <View style={styles.offerBadge}>
-                            <Text style={styles.offerBadgeText}>{discount}</Text>
-                          </View>
-                        ) : null}
+                        <View style={styles.offerBadge}>
+                          <Text style={styles.offerBadgeText}>توصيل مجاني</Text>
+                        </View>
                       </View>
-                    ) : null}
+                    )}
                   </View>
                 </Pressable>
               </View>

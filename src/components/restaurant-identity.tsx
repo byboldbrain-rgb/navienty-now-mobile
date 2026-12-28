@@ -1,3 +1,4 @@
+import { RestaurantBadges, restaurantDeal } from './restaurant-badges';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useMemo, useState } from 'react';
@@ -41,7 +42,7 @@ export function RestaurantIdentity({ catalog, logo, currency }: {
   const lon = useCustomerStore(s => s.locationLongitude);
   const km = distance([lat,lon,store.latitude,store.longitude], info?.distanceKm);
   const percent = useMemo(() => maxDiscount(sections), [sections]);
-  const deal = percent > 0 && info?.discountLabel?.replace('{percent}',String(percent));
+  const deal = restaurantDeal(info?.discountLabel, percent);
   const rating = store.rating > 0 && store.rating <= 5 && store.ratingCount > 0;
   const details = [
     rating ? store.rating.toFixed(1) + ' (' + store.ratingCount + ')' : null,
@@ -58,16 +59,7 @@ export function RestaurantIdentity({ catalog, logo, currency }: {
           {i ? '•  ' : ''}{detail}
         </Text>)}
       </View>}
-      {(!!deal || !!info?.exclusiveLabel) && <View style={styles.badges}>
-        {!!deal && <View style={styles.badge}>
-          <View style={styles.discountIcon}><Text style={styles.percent}>%</Text></View>
-          <Text style={styles.deal}>{deal}</Text>
-        </View>}
-        {!!info?.exclusiveLabel && <View style={styles.badge}>
-          <Ionicons name="ribbon" size={19} color="#087D77" />
-          <Text style={styles.exclusive}>{info.exclusiveLabel}</Text>
-        </View>}
-      </View>}
+      <RestaurantBadges deal={deal} exclusive={info?.exclusiveLabel} />
     </View>
   );
   return (
@@ -110,12 +102,6 @@ const styles = StyleSheet.create({
   title: { fontWeight:'800', fontSize:23, lineHeight:32, color:'#212121', textAlign:'left' },
   line: { flexDirection:'row', alignItems:'center', flexWrap:'wrap', gap:5 },
   detail: { color:'#707070', fontWeight:'500', fontSize:13, lineHeight:20 },
-  badges: { flexDirection:'row', flexWrap:'wrap', gap:14, alignItems:'center', marginTop:2 },
-  badge: { flexDirection:'row', alignItems:'center', gap:5, maxWidth:'100%' },
-  discountIcon:{ width:17,height:17,borderRadius:9,alignItems:'center',justifyContent:'center',backgroundColor:'#CA2036' },
-  percent:{color:'white',fontSize:12,fontWeight:'800'},
-  deal:{color:'#C91E34',fontSize:14,fontWeight:'700',flexShrink:1},
-  exclusive:{color:'#087D77',fontSize:14,fontWeight:'700',flexShrink:1},
   shade:{flex:1,justifyContent:'flex-end',backgroundColor:'rgba(0,0,0,0.38)'},
   sheet:{backgroundColor:'white',borderTopLeftRadius:24,borderTopRightRadius:24,padding:22,paddingBottom:44,maxHeight:'75%'},
   close:{alignSelf:'flex-end',padding:4},
