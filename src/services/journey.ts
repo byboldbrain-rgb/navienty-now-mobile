@@ -19,7 +19,7 @@ let sending = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 type EventKind = 'open'|'screen'|'pulse'|'away'|'store'|'product'|'add'|'basket'|'cart'|'checkout'|'attempt'|'failure'|'sent'|'feedback'|'quote'|'lookup'|'page'|'frame'|'ready'|'slow'|'repeat_tap'|'dwell';
 type Event = { id:string; sid:string; kind:EventKind; screen:string; platform:string;
-  store_id:string|null; product_id:string|null; amount?:number; detail?:string; guest_open?:string; guest_sid?:string; startup_ms?:number };
+  store_id:string|null; product_id:string|null; amount?:number; store_totals?:Record<string,number>; detail?:string; guest_open?:string; guest_sid?:string; startup_ms?:number };
 let queue: Event[] = [];
 const uuid = (v?:string) => v && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v) ? v : null;
 
@@ -32,7 +32,7 @@ async function flush() {
   if (!enabled || !visitor || sending || !queue.length) return;
   sending = true;
   const owner = visitor;
-  const batch = queue.slice(0,32);
+  const batch = queue.slice(0,queue.slice(0,32).some(e=>e.store_totals)?8:32);
   let retry = false;
   try {
     const {data} = await supabase.auth.getSession();
@@ -54,7 +54,8 @@ export function measure(kind:EventKind, store?:string, product?:string, amount?:
     const id = randomUUID();
     if (kind === 'open' && guest) guestOpen = id;
     queue.push({ id, sid:session, kind, screen, platform:Platform.OS,
-      store_id:uuid(store), product_id:uuid(product), amount, detail, startup_ms:kind==="open"?startupMs:undefined });
+      store_id:uuid(store), product_id:uuid(product), amount,
+      store_totals:kind==='basket' || kind==='checkout' || kind==='cart' ? storeTotals() : undefined, detail, startup_ms:kind==="open"?startupMs:undefined });
     if (queue.length > 96) queue.shift();
     schedule(800);
   } catch { /* Metrics must never interrupt shopping. */ }
@@ -168,6 +169,19 @@ export const tapCaptureProps={
   onTouchCancelCapture:cancelTouch,
 };
 
+function storeTotals() {
+  const totals:Record<string,number>={};
+  for(const cart of Object.values(useCartStore.getState().carts)) {
+    if(!cart.items.length) continue;
+    const id=uuid(cart.storeId)?.toLowerCase();
+    if(!id) return;
+    totals[id]=(totals[id]??0)+cart.items.reduce((sum,item)=>sum+item.price*item.quantity,0);
+  }
+  const ids=Object.keys(totals);
+  if(!ids.length || ids.length>12) return;
+  for(const id of ids) totals[id]=Number(totals[id].toFixed(2));
+  return totals;
+}
 function basketValue() {
   return Object.values(useCartStore.getState().carts).reduce((sum,c) =>
     sum + c.items.reduce((n,i) => n + i.price*i.quantity,0),0);

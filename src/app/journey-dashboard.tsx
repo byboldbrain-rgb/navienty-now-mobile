@@ -335,6 +335,84 @@ function WinbackPreview() {
   </View>;
 }
 
+type ShopStats = {
+  sales:number; delivered:number; visitors:number; buyers:number;
+  conversion:number|null; avg_ticket:number|null; dispatch_min:number|null;
+  timed:number|null; samples:number|null; abandoned:number|null; lost:number|null;
+};
+type ProductRank = {name:string;n:number}[]|null;
+type ShopReport = {id:string;name:string;estimate:number|null;current:ShopStats;previous:ShopStats;viewed:ProductRank;sold:ProductRank};
+
+function RestaurantPerformance({days}:{days:number}) {
+  const [rows,setRows]=useState<ShopReport[]|null>(null);
+  const [failed,fail]=useState(false);
+  const [conversion,sort]=useState(false);
+  const [expanded,expand]=useState(false);
+  const [selected,pick]=useState('');
+  useEffect(()=>{
+    let alive=true,busy=false;
+    async function update(){
+      if(busy || AppState.currentState!=='active') return;
+      busy=true;
+      try {
+        const r=await supabase.rpc('restaurant_performance_v1',{p_days:days});
+        if(r.error || !Array.isArray(r.data)) throw Error();
+        if(alive){setRows(r.data as ShopReport[]);fail(false);}
+      } catch {if(alive){fail(true);setRows(null);}}
+      finally {busy=false;}
+    }
+    void update();
+    const sub=AppState.addEventListener('change',v=>{if(v==='active') void update();});
+    const timer=setInterval(update,60000);
+    return ()=>{alive=false;sub.remove();clearInterval(timer);};
+  },[days]);
+  const list=[...(rows??[])];
+  if(conversion) list.sort((a,b)=>((b.current.conversion??-1)-(a.current.conversion??-1)) || b.current.visitors-a.current.visitors);
+  const shop=list.find(r=>r.id===selected)??list[0];
+  const fields:[keyof ShopStats,string][]=[
+    ['sales','مبيعات المسلّم'],['delivered','طلبات مسلّمة'],['avg_ticket','متوسط الطلب'],
+    ['visitors','زوار المنيو'],['buyers','زوار طلبوا'],['conversion','نسبة التحويل'],
+    ['abandoned','سلات متروكة'],['lost','قيمة المتروك'],['dispatch_min','للخروج (دقيقة)'],['timed','طلبات بتوقيت']
+  ];
+  function show(k:keyof ShopStats,r:ShopStats){
+    const n=r[k];
+    if(n==null || (!r.visitors && (k==='visitors'||k==='buyers'))) return '—';
+    if(k==='conversion') return n+'%';
+    return ['sales','avg_ticket','lost'].includes(k)?money(n):String(n);
+  }
+  return <View style={s.panel}>
+    <Text style={s.title}>أداء المطاعم</Text>
+    {!shop?<Text style={s.hint}>{failed?'تعذّر تحديث بيانات المطاعم':rows?'مفيش مطاعم':'جاري التحميل…'}</Text>:<>
+      <View style={s.row}>{[false,true].map(mode=><Pressable key={String(mode)} accessibilityRole="button"
+        accessibilityState={{selected:mode===conversion}} onPress={()=>{sort(mode);pick('');expand(false);}}
+        style={{flex:1,padding:10,borderRadius:14,backgroundColor:mode===conversion?'#007148':'#EFF6F2'}}>
+        <Text style={[s.value,{textAlign:'center',color:mode===conversion?'white':'#26463C'}]}>{mode?'التحويل':'المبيعات'}</Text>
+      </Pressable>)}</View>
+      <Text style={s.hint}>اختار مطعم للتفاصيل · التحويل من زوار المنيو اللي طلبوا منه خلال ٢٤ ساعة داخل الفترة، باستبعاد الملغي والطلبات المعلّقة على واتساب</Text>
+      {list.slice(0,expanded?list.length:5).map((r,i)=><Pressable key={r.id} onPress={()=>pick(r.id)}
+        style={[s.row,{padding:10,borderRadius:12,backgroundColor:r===shop?'#E6F8EE':'white'}]}>
+        <Text style={s.label}>{i+1} · {r.name}</Text>
+        <Text style={s.value}>{conversion?show('conversion',r.current)+' · '+r.current.visitors+' زائر':money(r.current.sales)}</Text>
+      </Pressable>)}
+      {list.length>5&&<Pressable onPress={()=>{expand(!expanded);if(expanded) pick('');}}><Text style={s.value}>{expanded?'عرض أول ٥':'كل المطاعم ('+list.length+')'}</Text></Pressable>}
+      <Text style={s.title}>{shop.name}</Text>
+      <Text style={s.hint}>المقارنة مع نفس الفترة لحد نفس الساعة {days===30?'من ٣٠ يوم':'الأسبوع اللي فات'} · — يعني مفيش قياس متاح</Text>
+      <View style={s.row}>{['المؤشر','الحالي','السابق'].map(t=><Text key={t} style={[s.hint,{flex:1}]}>{t}</Text>)}</View>
+      {fields.map(([k,title])=><View key={k} style={s.row}>
+        <Text style={[s.label,{flex:1}]}>{title}</Text>
+        <Text style={[s.value,{flex:1,fontSize:14}]}>{show(k,shop.current)}</Text>
+        <Text style={[s.label,{flex:1}]}>{show(k,shop.previous)}</Text>
+      </View>)}
+      <Text style={s.hint}>بنحسب آخر سلة لكل زائر بعد ٣٠ دقيقة من غير نشاط أو طلب من المطعم، بقيمة منتجاته بس من النسخ اللي بتسجل التقسيم. الوقت من بدء التحضير للخروج للتوصيل وممكن يشمل انتظار المندوب.</Text>
+      {shop.estimate!=null&&<Metric label="وقت التحضير المحدد" value={shop.estimate+' دقيقة'}/>}
+      {(['viewed','sold'] as const).map(k=><View key={k}>
+        <Text style={s.value}>{k==='viewed'?'الأكثر مشاهدة · زوار مختلفين':'الأكثر مبيعًا · وحدات مسلّمة'}</Text>
+        {shop[k]?.map((p,i)=><Metric key={i} label={p.name} value={p.n}/>)??<Text style={s.hint}>مفيش بيانات للفترة دي</Text>}
+      </View>)}
+    </>}
+  </View>;
+}
+
 export default function JourneyDashboard() {
   const router=useRouter();
   const inset=useSafeAreaInsets();
@@ -441,6 +519,7 @@ export default function JourneyDashboard() {
         <Text style={s.hint}>بدون نتائج / جلسات البحث · بنعرض الكلمات المتكررة في ٣ جلسات على الأقل، والأكتر بدون نتائج الأول</Text>
         {d.keywords?.map(r=><Metric key={r.word} label={r.word} value={r.misses+' / '+r.n}/>) ?? <Text style={s.hint}>لسه مفيش كلمات متكررة كفاية</Text>}
       </View>
+      <RestaurantPerformance key={days} days={days}/>
       <RankingList title="أعلى المتاجر" rows={d.stores}/>
       <RankingList title="أعلى المنتجات" rows={d.products}/>
       <Text style={s.hint}>الفترات بتوقيت القاهرة. قياس الزيارات من النسخ المحدّثة المشاركة فقط. الجلسة بتنتهي بعد ٣٠ دقيقة في الخلفية.</Text>
