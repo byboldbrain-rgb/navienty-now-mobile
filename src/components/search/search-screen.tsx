@@ -1,3 +1,4 @@
+import { measure } from '../../services/journey';
 import { ProductQuantity } from '../../components/product-quantity';
 import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
@@ -2044,6 +2045,8 @@ export default function SearchScreen({
               response.failedStoreCount,
             );
 
+            if ((!scope || scope==='restaurants') && !scopedResults.length && response.failedStoreCount===0 && response.indexedStoreCount>0)
+              measure('menu_miss',undefined,undefined,undefined,normalizedQuery,serviceAreaId);
             const analyticsQuery =
               sanitizeSearchQueryForAnalytics(
                 normalizedQuery,

@@ -20,6 +20,7 @@ type Report = Record<'visitors'|'live'|'sessions'|'returning'|'guests'|'cart'|'a
   spending:{segment:string;customers:number;orders:number;per_customer:number;per_order:number}[]|null;
   priceChanges:number;
   comparisons:{id:number;name:string;changed_at:string;days:number;old_price:number;new_price:number;before_qty:number;after_qty:number;before_sales:number;after_sales:number}[]|null;
+  browseRecovery?:{stage:string;sent:number;opened:number;orders:number;revenue:number}[]|null;
   cartRecovery?:{stage:string;sent:number;opened:number;orders:number;revenue:number}[]|null;
   campaigns:{name:string;opened:number;orders:number;revenue:number}[]|null;
   gaps:{name:string;price:number|null;views:number;buyers:number}[]|null;
@@ -557,6 +558,15 @@ export default function JourneyDashboard() {
             {row?<><Metric label="اتفتحت من المرسل" value={row.opened+' / '+row.sent}/>
               <Metric label={'طلبات مرتبطة · '+row.orders} value={money(row.revenue)}/></>:<Text style={s.hint}>مفيش إرسال مسجّل</Text>}
           </View>;
+        })}
+      </View>
+      <View style={s.panel}>
+        <Text style={s.title}>رجعوا بعد التصفّح · الهضبة</Text>
+        <Text style={s.hint}>الفتح من إجمالي المرسل لكل نوع · الطلبات المنسوبة لآخر إشعار مفتوح خلال ٢٤ ساعة والمبيعات للمسلّم فقط</Text>
+        {Object.entries({repeat:'شاف نفس المنتج مرتين',available:'المنتج بقى متاح',recommend:'ترشيح مطعم',menu:'تذكير بالمنيو'}).map(([key,label])=>{
+          const row=d.browseRecovery?.find(r=>r.stage===key);
+          return <View key={key}><Metric label={label} value={row?row.opened+' / '+row.sent:'—'}/>
+            {row&&<Text style={s.hint}>{row.orders} طلب · {money(row.revenue)}</Text>}</View>;
         })}
       </View>
       <View style={s.panel}>

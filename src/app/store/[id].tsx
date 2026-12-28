@@ -6,7 +6,7 @@ import { PRODUCT_HERO } from '../../config/product-hero';
 import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
 import {
-  useLocalSearchParams,
+  useLocalSearchParams, useFocusEffect,
   useRouter,
 } from 'expo-router';
 import {
@@ -676,6 +676,7 @@ export default function StoreScreen({
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
+  const [menuArea,setMenuArea]=useState<string>();
   const savedServiceAreaId =
     useCustomerStore(
       (state) =>
@@ -993,7 +994,7 @@ export default function StoreScreen({
       }
 
       setPicks([]);
-      measure('product', currentStoreForActions.id, product.id);
+      measure('product', currentStoreForActions.id, product.id,undefined,undefined,menuArea);
       setSelectedProduct(product);
       setSelectedProductQuantity(1);
 
@@ -1005,7 +1006,7 @@ export default function StoreScreen({
         setSelectedVariantId(null);
       }
     },
-    [currentStoreForActions],
+    [currentStoreForActions,menuArea],
   );
 
   // Use the same menu selector for products opened from search, cart or related items.
@@ -1155,6 +1156,7 @@ export default function StoreScreen({
         loadedCatalog,
       );
 
+      setMenuArea(serviceAreaId);
       setCatalog(loadedCatalog);
 
       setCurrencySymbol(
@@ -1179,6 +1181,17 @@ export default function StoreScreen({
   }, [rawId, savedServiceAreaId]);
 
 
+  useFocusEffect(useCallback(()=>{
+    if (!menuArea || isLoading || errorMessage || !catalog || catalog.store.id!==rawId || catalog.store.isManuallyClosed) return;
+    if (!searchOnly) {
+      const timer=setTimeout(()=>measure('menu_visit',catalog.store.id,undefined,undefined,undefined,menuArea),1200);
+      return ()=>clearTimeout(timer);
+    }
+    if (normalizedSearch.length>=3 && !sectionListData.length) {
+      const timer=setTimeout(()=>measure('menu_miss',catalog.store.id,undefined,undefined,normalizedSearch,menuArea),1100);
+      return ()=>clearTimeout(timer);
+    }
+  },[catalog,rawId,menuArea,isLoading,errorMessage,normalizedSearch,sectionListData,searchOnly]));
   usePageReady('store',!isLoading && !!catalog && catalog.store.id === rawId && !errorMessage);
 
   if (isLoading) {

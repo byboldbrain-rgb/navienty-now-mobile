@@ -249,6 +249,14 @@ async function dispatchOutboxRow(supabase: ReturnType<typeof getAdminClient>, ro
     ...(row.campaign_id ? { campaignId: row.campaign_id } : {}),
   };
 
+  let image: string | undefined;
+  if (row.data?.source === "browse_recovery" && category === "offers" && typeof row.data.browseImage === "string") {
+    try {
+      const url = new URL(row.data.browseImage);
+      if (url.protocol === "https:" && !url.username && !url.password && !url.port &&
+          ["api.supermacs.ie","asmaakelhamd.com","bazookaegy.com","buffalonlineorderingprod.s3-accelerate.amazonaws.com","buffalonlineorderingprod.s3.eu-west-1.amazonaws.com","cdn.shopify.com","el-marakby.b-cdn.net","foodics-console-production.s3.eu-west-1.amazonaws.com","images.deliveryhero.io","images.getrecipekit.com","img.ananinja.com","kosharyzaman.menufaster.com","s3-eu-west-1.amazonaws.com","salsaaa.com","scenenow.com","snapcalorie-webflow-website.s3.us-east-2.amazonaws.com","static.zyda.com","talabat.dhmedia.io","thordzscvetvuqofbbei.supabase.co"].includes(url.hostname)) image = url.href;
+    } catch { /* Text is still useful if a catalog URL is malformed. */ }
+  }
   const messages = targets.map((subscription) => ({
     to: subscription.expo_push_token,
     sound: order && subscription.app_version === "1.0.3" ? "navienty.wav" : "default",
@@ -258,6 +266,7 @@ async function dispatchOutboxRow(supabase: ReturnType<typeof getAdminClient>, ro
     channelId,
     title: row.title,
     body: row.body,
+    ...(image ? { richContent: { image }, mutableContent: true } : {}),
     data: notificationData,
   }));
 

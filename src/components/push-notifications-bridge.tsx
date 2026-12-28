@@ -481,9 +481,11 @@ function resolveNotificationUrl(
       'route',
     );
 
-  return normalizeSafeNotificationUrl(
-    requestedUrl,
-  );
+  const safe=normalizeSafeNotificationUrl(requestedUrl);
+  const meal=getStringValue(data,'browseMealId');
+  if(safe?.startsWith('/store/') && isUuid(meal) && getStringValue(data,'source')==='browse_recovery')
+    return safe+'?mealId='+meal+'&openOptions=1';
+  return safe;
 }
 
 let lastTap = '';

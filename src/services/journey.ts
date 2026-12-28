@@ -17,9 +17,9 @@ let screen = 'other';
 let paused = 0;
 let sending = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
-type EventKind = 'closed_store'|'minimum_blocked'|'minimum_clear'|'open'|'screen'|'pulse'|'away'|'store'|'product'|'add'|'basket'|'cart'|'checkout'|'attempt'|'failure'|'sent'|'feedback'|'quote'|'lookup'|'page'|'frame'|'ready'|'slow'|'repeat_tap'|'dwell';
+type EventKind = 'menu_visit'|'menu_miss'|'closed_store'|'minimum_blocked'|'minimum_clear'|'open'|'screen'|'pulse'|'away'|'store'|'product'|'add'|'basket'|'cart'|'checkout'|'attempt'|'failure'|'sent'|'feedback'|'quote'|'lookup'|'page'|'frame'|'ready'|'slow'|'repeat_tap'|'dwell';
 type Event = { id:string; sid:string; kind:EventKind; screen:string; platform:string;
-  store_id:string|null; product_id:string|null; amount?:number; store_totals?:Record<string,number>; detail?:string; guest_open?:string; guest_sid?:string; startup_ms?:number };
+  browse_area?:string; store_id:string|null; product_id:string|null; amount?:number; store_totals?:Record<string,number>; detail?:string; guest_open?:string; guest_sid?:string; startup_ms?:number };
 let queue: Event[] = [];
 const uuid = (v?:string) => v && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v) ? v : null;
 
@@ -44,17 +44,23 @@ async function flush() {
   finally { sending = false; schedule(retry ? 15000 : 800); }
 }
 
-export function measure(kind:EventKind, store?:string, product?:string, amount?:number, detail?:string) {
+export function measure(kind:EventKind, store?:string, product?:string, amount?:number, detail?:string, area?:string|null) {
   if (!enabled || !visitor || !session) return;
   try {
-    if (kind === 'lookup') {
+    if (kind === 'lookup' || kind === 'menu_miss') {
       detail = detail?.trim().toLowerCase().replace(/ +/g,' ');
       if (!detail || !/^[a-zء-غف-ي ]{2,36}$/.test(detail)) return;
     } else if (kind !== 'feedback' && kind !== 'page') detail = undefined;
     const id = randomUUID();
     if (kind === 'open' && guest) guestOpen = id;
     const snapshot=kind==='basket' || kind==='checkout' || kind==='cart';
-    queue.push({ id, sid:session, kind, screen, platform:Platform.OS,
+    let browse_area:string|undefined;
+    if (!guest && area && uuid(area) && ['menu_visit','menu_miss','product'].includes(kind)) {
+      const state=useCartStore.getState();
+      if(state.hasHydrated && !Object.values(state.carts).some(c=>c.items.length)) browse_area=area;
+    }
+    if((kind==='menu_visit'||kind==='menu_miss') && !browse_area) return;
+    queue.push({ browse_area,id, sid:session, kind, screen, platform:Platform.OS,
       store_id:uuid(store), product_id:snapshot ? cartProduct() : uuid(product), amount,
       store_totals:snapshot ? storeTotals() : undefined, detail, startup_ms:kind==="open"?startupMs:undefined });
     if (queue.length > 96) queue.shift();
