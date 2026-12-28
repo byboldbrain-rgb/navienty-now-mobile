@@ -9,6 +9,7 @@ export type NotificationPreferences = {
   serviceUpdatesEnabled: boolean;
   accountUpdatesEnabled: boolean;
   offersEnabled: boolean;
+  cartRemindersEnabled?: boolean;
   quietHoursEnabled: boolean;
   quietHoursStart: string | null;
   quietHoursEnd: string | null;
@@ -24,6 +25,7 @@ export type UpdateNotificationPreferencesInput = {
   serviceUpdatesEnabled?: boolean;
   accountUpdatesEnabled?: boolean;
   offersEnabled?: boolean;
+  cartRemindersEnabled?: boolean;
   quietHoursEnabled?: boolean;
   quietHoursStart?: string | null;
   quietHoursEnd?: string | null;
@@ -36,6 +38,7 @@ type NotificationPreferencesRow = {
   service_updates_enabled: boolean;
   account_updates_enabled: boolean;
   offers_enabled: boolean;
+  cart_reminders_since?: string | null;
   quiet_hours_enabled: boolean;
   quiet_hours_start: string | null;
   quiet_hours_end: string | null;
@@ -57,6 +60,7 @@ function mapPreferences(
       row.service_updates_enabled,
     accountUpdatesEnabled:
       row.account_updates_enabled,
+    cartRemindersEnabled: !!row.cart_reminders_since,
     offersEnabled:
       row.offers_enabled,
     quietHoursEnabled:
@@ -128,6 +132,16 @@ export async function updateNotificationPreferences(
   input: UpdateNotificationPreferencesInput,
 ): Promise<NotificationPreferences> {
   await ensureAppSession();
+
+  if (input.cartRemindersEnabled !== undefined) {
+    const { data, error } = await supabase.rpc('set_my_cart_reminders', {
+      p_enabled: input.cartRemindersEnabled,
+    });
+    if (error?.message.includes('login_required')) throw new Error('سجّل دخولك الأول علشان تفعّل تذكير السلة');
+    const row = getFirstRow(data);
+    if (error || !row) throw new Error('تعذّر حفظ تذكير السلة، جرّب تاني');
+    return mapPreferences(row);
+  }
 
   const {
     data,

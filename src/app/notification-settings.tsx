@@ -40,6 +40,7 @@ type SavingKey =
   | 'service'
   | 'account'
   | 'offers'
+  | 'cart-reminder'
   | 'quiet-hours'
   | null;
 
@@ -450,7 +451,7 @@ export default function NotificationSettingsScreen() {
                 العروض والمزايا
               </Text>
               <Text style={styles.sectionDescription}>
-                كل أنواع الإشعارات مفعلة افتراضيًا، وتقدر تقفل أي نوع في أي وقت.
+                اختار الإشعارات اللي تناسبك. لو قفلت العروض، تذكير السلة هيتقفل كمان.
               </Text>
             </View>
 
@@ -474,6 +475,17 @@ export default function NotificationSettingsScreen() {
 
                 {preferences.offersEnabled && (
                   <>
+                    <View style={styles.divider} />
+                    <SettingRow
+                      title="فكّرني بالسلة"
+                      icon="cart-outline"
+                      description="لو سبت منتجات في السلة، نفكّرك بعد نص ساعة من آخر نشاط. مرة واحدة بالكتير كل ٢٤ ساعة. محتاج تفعيل قياس الاستخدام."
+                      value={!!preferences.cartRemindersEnabled}
+                      disabled={savingKey !== null}
+                      onValueChange={(value) => {
+                        void savePreference('cart-reminder', { cartRemindersEnabled: value });
+                      }}
+                    />
                     <View style={styles.divider} />
 
                     <SettingRow
