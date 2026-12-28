@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase';
 
 type Ranking = {name:string; views:number; adds:number};
 type Report = Record<'visitors'|'live'|'sessions'|'returning'|'guests'|'cart'|'added'|'checkout'|'buyers'|'cartBuyers'|'abandoned'|'lost'|'orders'|'delivered'|'revenue'|'failures'|'searches'|'emptySearches'|'errors'|'avgSeconds',number> & {
+  segments?:Segments;
   reasons:{code:string;n:number}[]|null;
   fees:{band:string;n:number;buyers:number}[]|null;
   campaigns:{name:string;opened:number;orders:number;revenue:number}[]|null;
@@ -36,6 +37,60 @@ function RankingList({title,rows}:{title:string;rows:Ranking[]|null}) {
     {rows?.map((r,i)=><Metric key={i} label={r.name} value={r.views+'  /  '+r.adds}/>) ??
       <Text style={s.hint}>لا توجد مشاهدات مسجّلة</Text>}
   </View>;
+}
+
+type Tier = 'first'|'repeat'|'vip';
+type Recency = 'active'|'risk'|'inactive'|'lost';
+type Segments = {
+  groups:{tier:Tier;recency:Recency;n:number}[];
+  noOrders:number;
+  hesitant:number;
+};
+const tiers = [
+  ['all','الكل'],['first','جديد · طلب واحد'],['repeat','متكرر · ٢–٤ طلبات'],['vip','VIP · ٥ طلبات أو أكتر'],
+] as const;
+const recencies = [
+  ['active','نشط · أقل من ٧ أيام','#008553'],
+  ['risk','معرّض للفقد · ٧–١٣ يوم','#B8790C'],
+  ['inactive','خامل · ١٤–٢٩ يوم','#BC5122'],
+  ['lost','مفقود · ٣٠ يوم أو أكتر','#93394C'],
+] as const;
+
+function CustomerSegments({data,days}:{data:Segments;days:number}) {
+  const [tier,selectTier]=useState<Tier|'all'>('all');
+  const count=(filter:Tier|'all',age?:Recency)=>data.groups.reduce((sum,g)=>
+    (filter==='all'||g.tier===filter)&&(!age||g.recency===age) ? sum+g.n : sum,0);
+  const total=count(tier);
+  return <>
+    <View style={s.panel}>
+      <Text style={s.title}>شرائح العملاء</Text>
+      <Text style={s.hint}>كل السجل · بنحسب الطلب من كذا متجر مرة واحدة، وبنستبعد الملغي واللي لسه مستني الإرسال. اختار شريحة عشان تشوف آخر طلب لعملائها.</Text>
+      <View style={{flexDirection:'row-reverse',flexWrap:'wrap',gap:8}}>
+        {tiers.map(([key,title])=><Pressable key={key} accessibilityRole="button"
+          accessibilityState={{selected:tier===key}} onPress={()=>selectTier(key)}
+          style={{width:'48%',padding:12,borderRadius:16,backgroundColor:tier===key?'#006C45':'#EFF6F2'}}>
+          <Text style={{...s.title,fontSize:23,color:tier===key?'white':'#124534'}}>{count(key)}</Text>
+          <Text style={{...s.hint,color:tier===key?'#E2FFF0':'#315C4D'}}>{title}</Text>
+        </Pressable>)}
+      </View>
+      <Text style={{...s.title,fontSize:16,marginTop:6}}>المدة من آخر طلب</Text>
+      {recencies.map(([key,label,color])=>{
+        const n=count(tier,key);
+        return <View key={key}>
+          <Metric label={label} value={n+' · '+pct(n,total)}/>
+          <View style={{height:6,borderRadius:4,backgroundColor:'#EDF2EF',alignItems:'flex-end'}}>
+            <View style={{height:6,borderRadius:4,backgroundColor:color,width:`${100*n/Math.max(1,total)}%`}}/>
+          </View>
+        </View>;
+      })}
+    </View>
+    <View style={s.panel}>
+      <Text style={s.title}>سلوك الزوار · {days===1?'اليوم':days===7?'٧ أيام':'٣٠ يوم'}</Text>
+      <Metric label="زاروا التطبيق ولسه ما طلبوش قبل كده" value={data.noOrders}/>
+      <Metric label="مترددين · أضافوا وسابوا السلة" value={data.hesitant}/>
+      <Text style={s.hint}>من الزيارات المتتبّعة في الفترة. بنحسب السلة بعد ٣٠ دقيقة من غير نشاط أو طلب. ممكن نفس الزائر يظهر في الرقمين.</Text>
+    </View>
+  </>;
 }
 
 export default function JourneyDashboard() {
@@ -100,6 +155,7 @@ export default function JourneyDashboard() {
         <Metric label="سلات متروكة تقديريًا بعد ٣٠ دقيقة" value={d.abandoned}/>
         <Metric label="قيمة المنتجات المتروكة" value={money(d.lost)}/>
       </View>
+      {d.segments && <CustomerSegments data={d.segments} days={days}/>}
       <View style={s.panel}><Text style={s.title}>العودة بعد أول زيارة مرصودة</Text>
         <Text style={s.hint}>أيام القياس المكتملة حتى أمس · — تعني إن البيانات لسه مش كفاية</Text>
         {[1,7,30].map(n=><Metric key={n} label={'اليوم '+n} value={d.retention?.[n]==null?'—':d.retention[n]+'%'}/>)}
