@@ -80,7 +80,6 @@ export function RestaurantIdentity({ catalog, logo, currency }: {
       <Pressable accessibilityRole="button" accessibilityLabel={'تفاصيل ' + store.name}
         style={styles.row} onPress={() => setOpen(true)}>
         {summary}
-        <Ionicons name="chevron-forward" size={25} color="#ADADAD" />
       </Pressable>
       <Modal transparent visible={open} animationType="fade" onRequestClose={() => setOpen(false)}>
         <View style={styles.shade}>
