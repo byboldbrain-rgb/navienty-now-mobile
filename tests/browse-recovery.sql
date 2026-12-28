@@ -1,5 +1,16 @@
 begin;
 set local jit=off;
+do $b$
+declare u uuid:=gen_random_uuid(); area uuid; k text;
+begin
+ select id into area from now.service_areas where code='el-hadaba';
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'is_anonymous',false)::text,true);
+ foreach k in array array['menu_visit','menu_miss','product','cart','open'] loop
+ perform now.record_journey_v1(jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'sid',gen_random_uuid(),'kind',k,'detail','تجربة اختبار مؤقتة','screen','search','platform','ios','browse_area',area)));
+ end loop;
+ if (select count(*) from now.journey_log where visitor=u)<>5 or not exists(select from now.journey_log where visitor=u and menu_key is not null and insight_label is null and browse_area=area) then raise exception 'ingestion failed';end if;
+end $b$;
+
 do $fixture$
 declare tab text; fn text;
 begin
