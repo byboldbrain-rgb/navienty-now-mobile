@@ -132,6 +132,56 @@ function CopyLibrary({library}:{library:Library}) {
   </View>;
 }
 
+type WinbackDay = {d:string;arm:'send'|'control';assigned:number;started:number;sent:number;opened:number;buyers:number;orders:number;sales:number;conversion:number|null};
+type WinbackTrial = {days:WinbackDay[];lift:null|{points:number;sales:number;send:number;control:number}};
+function WinbackTrialPanel() {
+  const [data,set]=useState<WinbackTrial|null>(null);
+  const [failed,fail]=useState(false);
+  const [selected,choose]=useState('');
+  useEffect(()=>{
+    let alive=true,busy=false;
+    async function refresh(){
+      if(busy||AppState.currentState!=='active')return;
+      busy=true;
+      try {
+        const r=await supabase.rpc('wb_report_20261228');
+        if(r.error||!r.data)throw Error();
+        if(alive){set(r.data as WinbackTrial);fail(false);}
+      }catch{if(alive){fail(true);set(null);}}
+      finally{busy=false;}
+    }
+    void refresh();
+    const timer=setInterval(()=>void refresh(),60000);
+    const sub=AppState.addEventListener('change',v=>{if(v==='active')void refresh();});
+    return ()=>{alive=false;clearInterval(timer);sub.remove();};
+  },[]);
+  if(!data)return failed?<Text style={s.hint}>تعذّر تحميل تقرير تجربة الاسترجاع</Text>:null;
+  const dates=[...new Set(data.days.map(r=>r.d))].sort();
+  const date=selected||data.days.find(r=>r.started>0)?.d||dates[0];
+  return <View style={s.panel}>
+    <Text style={s.title}>تجربة استرجاع عملاء الهضبة</Text>
+    <Text style={s.hint}>٢٨ ديسمبر ٢٠٢٦ – ٣ يناير ٢٠٢٧ · تقرير مستقل عن فلتر الفترة. لكل عميل ٢٤ ساعة من موعده في المجموعتين، حتى لو اتخطّينا الإرسال.</Text>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:6}}>
+      {dates.map(d=><Pressable key={d} accessibilityRole="button" accessibilityState={{selected:date===d}}
+        onPress={()=>choose(d)} style={{backgroundColor:date===d?'#006C45':'#EFF6F2',borderRadius:14,padding:10}}>
+        <Text style={{color:date===d?'white':'#164332'}}>{d.slice(8)}/{d.slice(5,7)}</Text>
+      </Pressable>)}
+    </ScrollView>
+    {data.days.filter(r=>r.d===date).map(r=><View key={r.arm} style={{padding:12,borderRadius:16,backgroundColor:'#F2F7F4'}}>
+      <Metric label={r.arm==='send'?'الإشعارات':'المقارنة'} value={r.assigned}/>
+      <Metric label="بدأت فترة قياسهم" value={r.started}/>
+      {r.arm==='send'&&<Metric label="قبله المزوّد / اتفتح" value={r.sent+' / '+r.opened}/>}
+      <Metric label="اشتروا / نسبة التحويل" value={r.buyers+' · '+(r.conversion==null?'—':r.conversion+'%')}/>
+      <Metric label="طلبات غير ملغاة" value={r.orders}/>
+      <Metric label="مبيعات اتسلّمت" value={money(r.sales)}/>
+    </View>)}
+    {data.lift?<><Metric label="فرق التحويل بالنقاط المئوية" value={data.lift.points}/>
+      <Metric label="فرق المبيعات التقديري" value={money(data.lift.sales)}/>
+      <Text style={s.hint}>كل الأيام المكتملة لكل عميل · {data.lift.send} إشعارات و{data.lift.control} مقارنة. التقدير ممكن يتغيّر مع التسليم والإلغاء وصغر العينة.</Text></>
+      :<Text style={s.hint}>فرق المبيعات هيظهر بعد اكتمال ٢٤ ساعة لعملاء من المجموعتين.</Text>}
+  </View>;
+}
+
 function WinbackPreview() {
   const [preview,setPreview]=useState<Preview|null>(null);
   const [busy,setBusy]=useState(false);
@@ -242,6 +292,7 @@ export default function JourneyDashboard() {
         <Metric label="قيمة المنتجات المتروكة" value={money(d.lost)}/>
       </View>
       {d.segments && <CustomerSegments data={d.segments} days={days}/>}
+      <WinbackTrialPanel/>
       <WinbackPreview/>
       <View style={s.panel}><Text style={s.title}>العودة بعد أول زيارة مرصودة</Text>
         <Text style={s.hint}>أيام القياس المكتملة حتى أمس · — تعني إن البيانات لسه مش كفاية</Text>
