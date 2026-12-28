@@ -8,9 +8,13 @@ type Ranking = {name:string; views:number; adds:number};
 type Report = Record<'visitors'|'live'|'sessions'|'returning'|'guests'|'cart'|'added'|'checkout'|'buyers'|'cartBuyers'|'abandoned'|'lost'|'orders'|'delivered'|'revenue'|'failures'|'searches'|'emptySearches'|'errors'|'avgSeconds',number> & {
   segments?:Segments;
   reasons:{code:string;n:number}[]|null;
-  fees:{band:string;n:number;buyers:number}[]|null;
+  basketBands:(CartBand & {band:number})[]|null;
+  fees:(CartBand & {band:string;delivery_reason:number})[]|null;
+  spending:{segment:string;customers:number;orders:number;per_customer:number;per_order:number}[]|null;
+  priceChanges:number;
+  comparisons:{id:number;name:string;changed_at:string;days:number;old_price:number;new_price:number;before_qty:number;after_qty:number;before_sales:number;after_sales:number}[]|null;
   campaigns:{name:string;opened:number;orders:number;revenue:number}[]|null;
-  gaps:{name:string;views:number;buyers:number}[]|null;
+  gaps:{name:string;price:number|null;views:number;buyers:number}[]|null;
   keywords:{word:string;n:number;misses:number}[]|null;
   startup:number|null; retention:Record<string,number>|null;
   stores:Ranking[]|null; products:Ranking[]|null;
@@ -55,6 +59,65 @@ const recencies = [
   ['inactive','خامل · ١٤–٢٩ يوم','#BC5122'],
   ['lost','مفقود · ٣٠ يوم أو أكتر','#93394C'],
 ] as const;
+
+const basketRanges=['أقل من ١٥٠ ج','١٥٠ لأقل من ٢٥٠ ج','٢٥٠ لأقل من ٤٠٠ ج','٤٠٠ ج أو أكتر'];
+type CartBand={n:number;buyers:number;abandoned:number};
+function CartStats({label,row}:{label:string;row:CartBand}) {
+  return <View style={{backgroundColor:'#F2F7F4',padding:12,borderRadius:14,gap:4}}>
+    <Metric label={label} value={row.n+' جلسة'}/>
+    <Metric label="أتمّوا الطلب" value={row.buyers+' · '+pct(row.buyers,row.n)}/>
+    <Metric label="سابوا السلة" value={row.abandoned+' · '+pct(row.abandoned,row.n)}/>
+    {row.n<30 && <Text style={s.hint}>العينة صغيرة، النسبة مبدئية</Text>}
+  </View>;
+}
+function Pricing({d}:{d:Report}) {
+  return <>
+    <View style={s.panel}>
+      <Text style={s.title}>قيمة السلة وإتمام الطلب</Text>
+      <Text style={s.hint}>آخر قيمة موجبة للمنتجات قبل تفريغ السلة في كل جلسة منتهية. الطلبات الملغاة خارج التحويل. السلة الفاضية مش متروكة.</Text>
+      {d.basketBands?.map(r=><CartStats key={r.band} label={basketRanges[r.band]} row={r}/>) ??
+        <Text style={s.hint}>لسه مفيش سلات مكتملة القياس</Text>}
+    </View>
+    <View style={s.panel}>
+      <Text style={s.title}>رسوم التوصيل وترك السلة</Text>
+      <Text style={s.hint}>آخر رسوم محسوبة بعد الخصم. اختلاف النسب لوحده مش دليل إن الرسوم هي السبب.</Text>
+      {d.fees?.map(r=><View key={r.band}>
+        <CartStats label={bands[r.band]} row={r}/>
+        <Metric label="اختاروا «التوصيل غالي» من اللي سابوا السلة" value={r.delivery_reason+' / '+r.abandoned}/>
+      </View>) ?? <Text style={s.hint}>لسه مفيش جلسات مكتملة برسوم مسجّلة</Text>}
+    </View>
+    <View style={s.panel}>
+      <Text style={s.title}>متوسط الإنفاق</Text>
+      <Text style={s.hint}>حسب الشريحة الحالية. بنحسب إجمالي الطلبات المسلّمة بالرسوم خلال الفترة، والعملاء اللي استلموا طلب واحد على الأقل.</Text>
+      {(['frequency','recency'] as const).map(group=><View key={group} style={{gap:8}}>
+        <Text style={s.value}>{group==='frequency'?'حسب عدد الطلبات':'حسب آخر طلب'}</Text>
+        {(group==='frequency'?tiers.slice(1):recencies).map(([key,title])=>{
+          const r=d.spending?.find(x=>x.segment===key);
+          return r?<View key={key} style={{backgroundColor:'#F2F7F4',padding:12,borderRadius:14}}>
+            <Text style={s.label}>{title}</Text>
+            <Text style={s.hint}>{r.customers} عميل · {r.orders} طلب</Text>
+            <Metric label="لكل عميل" value={money(r.per_customer)}/>
+            <Metric label="لكل طلب" value={money(r.per_order)}/>
+          </View>:null;
+        })}
+      </View>)}
+      {!d.spending?.length && <Text style={s.hint}>مفيش طلبات مسلّمة في الفترة دي</Text>}
+    </View>
+    <View style={s.panel}>
+      <Text style={s.title}>قبل وبعد تغيير السعر</Text>
+      <Metric label="تغييرات مسجّلة في الفترة" value={d.priceChanges??0}/>
+      <Text style={s.hint}>أعلى ١٠ تغييرات حسب مبيعات الصنف المسلّمة. مقارنة من يوم لـ٧ أيام متساوية على كل جانب، من غير تداخل مع تعديل تاني لنفس السعر. المقارنة مش دليل سببي.</Text>
+      {d.comparisons?.map(r=><View key={r.id} style={{backgroundColor:'#F2F7F4',padding:12,borderRadius:14}}>
+        <Text style={s.label}>{r.name}</Text>
+        <Text style={s.hint}>{new Date(r.changed_at).toLocaleDateString('ar-EG',{timeZone:'Africa/Cairo'})} · {r.days} يوم لكل فترة</Text>
+        <Metric label="السعر السابق" value={money(r.old_price)}/>
+        <Metric label="السعر الجديد" value={money(r.new_price)}/>
+        <Metric label={'قبل · '+r.before_qty+' وحدة'} value={money(r.before_sales)}/>
+        <Metric label={'بعد · '+r.after_qty+' وحدة'} value={money(r.after_sales)}/>
+      </View>) ?? <Text style={s.hint}>مفيش مقارنة جاهزة. اختار ٧ أو ٣٠ يوم بعد مرور ٢٤ ساعة على تغيير السعر.</Text>}
+    </View>
+  </>;
+}
 
 function CustomerSegments({data,days}:{data:Segments;days:number}) {
   const [tier,selectTier]=useState<Tier|'all'>('all');
@@ -314,11 +377,7 @@ export default function JourneyDashboard() {
         <Text style={s.hint}>آخر إجابة اختيارية لكل سلة متروكة. المؤشرات بتوصف اللي حصل لو مفيش إجابة.</Text>
         {d.reasons?.map(r=><Metric key={r.code} label={reasons[r.code]} value={r.n}/>) ?? <Text style={s.hint}>مفيش سلات متروكة</Text>}
       </View>
-      <View style={s.panel}>
-        <Text style={s.title}>التوصيل وإتمام الطلب</Text>
-        <Text style={s.hint}>آخر رسوم محسوبة بعد الخصم لكل جلسة منتهية · طلبوا / الجلسات. المقارنة وحدها ما تثبتش سبب ترك السلة.</Text>
-        {d.fees?.map(r=><Metric key={r.band} label={bands[r.band]} value={r.buyers+' / '+r.n+' · '+pct(r.buyers,r.n)}/>) ?? <Text style={s.hint}>لسه مفيش جلسات مكتملة برسوم مسجّلة</Text>}
-      </View>
+      <Pricing d={d}/>
       <View style={s.panel}>
         <Text style={s.title}>المبيعات حسب الحملة</Text>
         <Text style={s.hint}>الحملات اللي اتفتحت في الفترة. كل طلب غير ملغي بيتنسب لآخر إشعار اتفتح قبله خلال ٢٤ ساعة. المبيعات للمسلّم بالكامل فقط.</Text>
@@ -330,8 +389,8 @@ export default function JourneyDashboard() {
       </View>
       <View style={s.panel}>
         <Text style={s.title}>منتجات اتشافت من غير شراء</Text>
-        <Text style={s.hint}>بالترتيب حسب عدد اللي شافوا المنتج ومطلبوهوش · المشترين بعد المشاهدة / المشاهدين</Text>
-        {d.gaps?.map((r,i)=><Metric key={i} label={r.name} value={r.buyers+' / '+r.views+' · '+pct(r.buyers,r.views)}/>) ?? <Text style={s.hint}>مفيش مشاهدات بدون شراء</Text>}
+        <Text style={s.hint}>بالترتيب حسب عدد اللي شافوا المنتج ومطلبوهوش · المشترين بعد المشاهدة / المشاهدين · السعر الأساسي الحالي</Text>
+        {d.gaps?.map((r,i)=><Metric key={i} label={r.name+(r.price==null?'':' · من '+money(r.price))} value={r.buyers+' / '+r.views+' · '+pct(r.buyers,r.views)}/>) ?? <Text style={s.hint}>مفيش مشاهدات بدون شراء</Text>}
       </View>
       <View style={s.panel}>
         <Text style={s.title}>العملاء بيدوّروا على إيه؟</Text>

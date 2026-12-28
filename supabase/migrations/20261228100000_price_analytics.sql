@@ -1,0 +1,222 @@
+create table now.catalog_price_changes (
+ id bigint generated always as identity primary key,
+ changed_at timestamptz not null default clock_timestamp(),
+ product_id uuid not null, variant_id uuid, old_price numeric not null, new_price numeric not null,
+ check (old_price<>new_price)
+);
+create index catalog_price_changes_time on now.catalog_price_changes(changed_at desc);
+create index catalog_price_changes_item on now.catalog_price_changes(product_id,variant_id,changed_at);
+alter table now.catalog_price_changes enable row level security;
+revoke all on now.catalog_price_changes from public,anon,authenticated;
+create function now.capture_catalog_price_v1() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if tg_table_name='products' then
+   insert into now.catalog_price_changes(product_id,old_price,new_price) values(new.id,old.base_price,new.base_price);
+ else
+   insert into now.catalog_price_changes(product_id,variant_id,old_price,new_price) values(new.product_id,new.id,old.price,new.price);
+ end if;
+ return new;
+end $$;
+revoke all on function now.capture_catalog_price_v1() from public,anon,authenticated;
+create trigger catalog_base_change after update on now.products for each row
+ when(old.base_price<>new.base_price) execute function now.capture_catalog_price_v1();
+create trigger catalog_variant_change after update on now.product_variants for each row
+ when(old.price<>new.price) execute function now.capture_catalog_price_v1();
+CREATE OR REPLACE FUNCTION now.journey_dashboard_v1(p_days integer DEFAULT 1)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare t timestamptz; result jsonb;
+begin
+ if session_user <> 'postgres' or current_setting('role') not in ('none','postgres') or auth.uid() is not null then
+   perform now.assert_admin_permission('manage_finance');
+ end if;
+ if p_days is null or p_days not in (1,7,30) then raise exception 'invalid_period'; end if;
+ t:=((now() at time zone 'Africa/Cairo')::date-(p_days-1))::timestamp at time zone 'Africa/Cairo';
+ with e as materialized (select * from now.journey_resolved where ts>=t),
+ -- Frequency and recency share one lifetime order history. Do not restrict it to the dashboard window.
+ segment_orders as (
+   select user_id,coalesce(order_group_id,id) oid,min(created_at) placed
+   from now.orders
+   where user_id is not null and status not in ('cancelled','awaiting_whatsapp_send')
+   group by 1,2
+ ),
+ segment_buyers as (
+   select user_id,
+     case when count(*)>=5 then 'vip' when count(*)>=2 then 'repeat' else 'first' end tier,
+     case when max(placed)<=now()-interval '720 hours' then 'lost'
+          when max(placed)<=now()-interval '336 hours' then 'inactive'
+          when max(placed)<=now()-interval '168 hours' then 'risk'
+          else 'active' end recency
+   from segment_orders group by user_id
+ ),
+ segment_counts as (
+   select tier,recency,count(*) n from segment_buyers group by tier,recency
+ ),
+ first_visits as (select visitor,(min(ts) at time zone 'Africa/Cairo')::date first_day from now.journey_resolved where ts>=now()-interval '90 days' group by visitor),
+ retention as (select n,count(*) cohort,count(*) filter(where exists (
+   select from now.journey_resolved r where r.visitor=f.visitor
+    and r.ts>=((first_day+n)::timestamp at time zone 'Africa/Cairo')
+    and r.ts<((first_day+n+1)::timestamp at time zone 'Africa/Cairo')
+ )) returned from first_visits f cross join unnest(array[1,7,30]) n
+ where first_day+n >= (t at time zone 'Africa/Cairo')::date - 1
+ and first_day+n < (now() at time zone 'Africa/Cairo')::date group by n),
+ live as (select distinct on(visitor) visitor,screen,kind from now.journey_resolved
+   where ts>now()-interval '75 seconds' order by visitor,ts desc),
+ active as (select * from live where kind<>'away'),
+ purchases as materialized (
+   select user_id,coalesce(order_group_id,id) oid,min(created_at) bought,
+     bool_and(status::text='delivered') delivered,
+     sum(total_amount) filter(where status::text='delivered') revenue
+   from now.orders where created_at>=t and status::text not in ('cancelled','awaiting_whatsapp_send')
+   group by 1,2),
+ visits as (select visitor,sid,min(ts) started,max(ts) last_seen,
+    bool_or(kind='failure') failed,
+    (array_agg(cart_value order by ts desc,id desc) filter(where cart_value>0 and kind in ('cart','checkout','basket','add')))[1] value,
+    (array_agg(insight_label order by ts desc) filter(where kind='feedback'))[1] reason,
+    (array_agg(insight_value order by ts desc) filter(where kind='quote' and insight_value is not null))[1] fee,
+    max(ts) filter(where kind='quote' and insight_value is not null) quoted,
+    bool_or(kind='add') added,min(ts) filter(where kind='cart') cart_at,bool_or(kind='cart') cart,bool_or(kind='checkout') checkout,
+    bool_or(kind='attempt') attempted,bool_or(kind='sent') sent,
+    (array_agg(cart_value order by ts desc) filter(where cart_value is not null))[1] amount,
+    min(ts) filter(where kind in ('add','cart','checkout')) cart_time
+    from e group by visitor,sid),
+ sessions as (select *,lead(started) over(partition by visitor order by started) next_start from visits),
+ journey as (select *, exists(select from purchases p where p.user_id=s.visitor and p.bought>=s.cart_at and p.bought<=s.last_seen+interval '30 minutes' and (next_start is null or p.bought<next_start)) after_cart, exists(select from purchases p where p.user_id=s.visitor
+    and p.bought>=s.started and p.bought<=s.last_seen+interval '30 minutes' and (next_start is null or p.bought<next_start)) as purchased
+    from sessions s),
+ abandoned as (select * from journey j where amount>0 and cart_time is not null and not purchased and not sent
+    and last_seen<now()-interval '30 minutes' and not exists(select from e n where n.visitor=j.visitor and n.ts>j.last_seen and n.cart_value is not null)
+    and not exists(select from purchases p where p.user_id=j.visitor and p.bought>=cart_time)),
+ people as (select visitor,bool_or(guest) guest,bool_or(added) added,bool_or(cart) cart,bool_or(checkout) checkout,bool_or(after_cart) after_cart,bool_or(purchased) bought
+    from journey join (select distinct visitor,sid,guest from e) a using(visitor,sid) group by visitor),
+ stores as (select s.name_ar name,count(distinct visitor) filter(where kind='store') views,
+ count(distinct visitor) filter(where kind='add') adds from e join now.stores s on s.id=e.store_id where kind in ('store','add') group by s.id order by views desc,adds desc limit 10),
+ products as (select p.name_ar name,count(distinct visitor) filter(where kind='product') views,
+ count(distinct visitor) filter(where kind='add') adds from e join now.products p on p.id=e.product_id where kind in ('product','add') group by p.id order by views desc,adds desc limit 10), 
+ reasons as (
+   select coalesce(j.reason,case when j.failed then 'failed' when j.checkout then 'checkout' else 'unknown' end) code,count(*) n
+   from abandoned j group by 1 order by 2 desc),
+ cart_sample as (
+   select j.*,a.visitor is not null is_abandoned
+   from journey j left join abandoned a using(visitor,sid)
+   where j.value is not null and j.cart_time is not null and (j.last_seen<now()-interval '30 minutes' or j.next_start is not null)
+ ), outcomes as materialized (
+   select c.*,exists(select from purchases p where p.user_id=c.visitor and p.bought>=c.cart_time
+     and p.bought<=c.last_seen+interval '30 minutes' and (c.next_start is null or p.bought<c.next_start)) converted,
+     exists(select from purchases p where p.user_id=c.visitor and p.bought>=c.quoted
+     and p.bought<=c.last_seen+interval '30 minutes' and (c.next_start is null or p.bought<c.next_start)) after_fee
+   from cart_sample c
+ ), basket_bands as (
+   select case when value<150 then 0 when value<250 then 1 when value<400 then 2 else 3 end band,
+     count(*) n,count(*) filter(where converted) buyers,count(*) filter(where is_abandoned) abandoned
+   from outcomes group by 1 order by 1
+ ), fees as (
+   select case when fee=0 then 'free' when fee<=25 then 'low' when fee<=50 then 'medium' else 'high' end band,
+     count(*) n,count(*) filter(where after_fee) buyers,count(*) filter(where is_abandoned) abandoned,
+     count(*) filter(where is_abandoned and reason='delivery') delivery_reason
+   from outcomes where fee is not null group by 1 order by min(fee)
+ ), spending as (
+   select coalesce(b.tier,b.recency) segment,count(distinct p.user_id) customers,count(*) orders,
+     round(sum(p.revenue)/count(distinct p.user_id),2) per_customer,round(avg(p.revenue),2) per_order
+   from purchases p join segment_buyers b on b.user_id=p.user_id where p.delivered
+   group by grouping sets ((b.tier),(b.recency))
+ ), changes as (
+   select h.*,lag(changed_at) over w prev_at,lead(changed_at) over w next_at
+   from now.catalog_price_changes h where changed_at>=t-interval '7 days'
+   window w as(partition by product_id,variant_id order by changed_at,id)
+ ), windows as (
+   select h.*,floor(extract(epoch from least(interval '168 hours',now()-changed_at,changed_at-prev_at,next_at-changed_at))/86400)::int days
+   from changes h where changed_at>=t
+ ), sales_lines as materialized (
+   select i.product_id,i.product_variant_id,o.created_at,i.line_total,i.quantity
+   from now.orders o join now.order_items i on i.order_id=o.id
+   where o.created_at>=t-interval '7 days' and o.status='delivered' and exists(select from windows where days>=1)
+ ), comparisons as (
+   select w.id,w.changed_at,w.days,w.old_price,w.new_price,concat_ws(' · ',s.name_ar,p.name_ar,v.name_ar) name,
+     coalesce(sum(l.line_total) filter(where l.created_at<w.changed_at),0) before_sales,
+     coalesce(sum(l.line_total) filter(where l.created_at>=w.changed_at),0) after_sales,
+     coalesce(sum(l.quantity) filter(where l.created_at<w.changed_at),0) before_qty,
+     coalesce(sum(l.quantity) filter(where l.created_at>=w.changed_at),0) after_qty
+   from windows w join now.products p on p.id=w.product_id join now.stores s on s.id=p.store_id
+   left join now.product_variants v on v.id=w.variant_id
+   left join sales_lines l on l.product_id=w.product_id and l.product_variant_id is not distinct from w.variant_id
+    and l.created_at>=w.changed_at-w.days*interval '24 hours' and l.created_at<w.changed_at+w.days*interval '24 hours'
+   where w.days>=1 group by w.id,w.changed_at,w.days,w.old_price,w.new_price,s.name_ar,p.name_ar,v.name_ar
+   order by abs(coalesce(sum(l.line_total),0)) desc,w.id desc limit 10
+ ),
+ opens as materialized (
+   select outbox_id,user_id,campaign_id,occurred_at
+   from now.customer_notification_events
+   where occurred_at>=t and event_type='opened' and campaign_id is not null and outbox_id is not null
+   ),
+ attributed as (
+   select p.*,o.outbox_id from purchases p cross join lateral (
+     select outbox_id from opens where user_id=p.user_id and occurred_at<=p.bought
+       and occurred_at>=p.bought-interval '24 hours' order by occurred_at desc,outbox_id limit 1
+   ) o),
+ campaigns as (
+   select coalesce((select max(c.title) from now.scheduled_customer_campaigns c where c.campaign_key=o.campaign_id),o.campaign_id) name,count(distinct o.outbox_id) opened,count(a.oid) orders,
+     coalesce(sum(a.revenue) filter(where a.delivered),0) revenue
+   from (select distinct outbox_id,campaign_id from opens) o left join attributed a using(outbox_id)
+   group by o.campaign_id order by 3 desc,2 desc,1),
+ viewed as (select visitor,product_id,min(ts) seen from e where kind='product' and product_id is not null group by 1,2),
+ sold as (select o.user_id,i.product_id,max(o.created_at) bought from now.orders o join now.order_items i on i.order_id=o.id
+   where o.created_at>=t and o.status not in ('cancelled','awaiting_whatsapp_send') group by 1,2),
+ gaps as (
+   select concat_ws(' · ',(select name_ar from now.stores where id=p.store_id),p.name_ar) name,p.base_price price,count(*) views,count(s.bought) buyers
+   from viewed v join now.products p on p.id=v.product_id
+   left join sold s on s.user_id=v.visitor and s.product_id=v.product_id and s.bought>=v.seen
+   group by p.id,p.name_ar having count(*)>count(s.bought) order by count(*)-count(s.bought) desc,count(*) desc limit 10),
+ terms as (
+   select lower(trim(properties->>'query')) word,search_session_id::text token,
+     event_name='search_zero_results' missed from now.analytics_events
+   where created_at>=t and event_name in ('search_performed','search_zero_results')
+   union all select insight_label,'r:'||sid::text,insight_value=0 from e where kind='lookup'),
+ keywords as (select word,count(distinct token) n,count(distinct token) filter(where missed) misses
+   from terms where word ~ '^[a-zء-غف-ي ]{2,36}$' group by word having count(distinct token)>=3
+   order by 3 desc,2 desc limit 15)
+ select jsonb_build_object(
+ 'reasons',(select jsonb_agg(reasons) from reasons),
+ 'basketBands',(select jsonb_agg(basket_bands order by band) from basket_bands),
+ 'spending',(select jsonb_agg(spending) from spending),
+ 'priceChanges',(select count(*) from windows),
+ 'comparisons',(select jsonb_agg(comparisons) from comparisons),
+ 'fees',(select jsonb_agg(fees) from fees),
+ 'campaigns',(select jsonb_agg(campaigns) from campaigns),
+ 'gaps',(select jsonb_agg(gaps) from gaps),
+ 'keywords',(select jsonb_agg(keywords) from keywords),
+ 'segments',jsonb_build_object(
+   'groups',coalesce((select jsonb_agg(segment_counts order by tier,recency) from segment_counts),'[]'::jsonb),
+   'noOrders',(select count(*) from people v where not exists(select from segment_buyers b where b.user_id=v.visitor)),
+   'hesitant',(select count(distinct a.visitor) from abandoned a where exists(
+      select from e where e.visitor=a.visitor and e.kind='add' and e.ts<=a.last_seen
+      and not exists(select from purchases p where p.user_id=a.visitor and p.bought>=e.ts)
+   ))
+ ),
+ 'startup',(select round(percentile_cont(0.5) within group(order by startup_ms)) from e),
+ 'retention',(select jsonb_object_agg(n,round(100.0*returned/cohort,1)) from retention),
+ 'since',t,'live',(select count(*) from active),
+ 'screens',(select jsonb_object_agg(screen,n) from (select screen,count(*) n from active group by screen) x),
+ 'visitors',count(*),'guests',count(*) filter(where guest),
+ 'returning',count(*) filter(where exists(select from now.journey_resolved l where l.visitor=people.visitor and l.ts<t)),
+ 'sessions',(select count(*) from journey),
+ 'avgSeconds',(select coalesce(round(avg(extract(epoch from (last_seen-started)))),0) from journey),
+ 'added',count(*) filter(where added),'cart',count(*) filter(where cart),
+ 'checkout',count(*) filter(where checkout),'buyers',count(*) filter(where bought),
+ 'cartBuyers',count(*) filter(where after_cart),
+ 'abandoned',(select count(*) from abandoned),'lost',(select coalesce(sum(amount),0) from abandoned),
+ 'failures',(select count(*) from e where kind='failure'),
+ 'orders',(select count(*) from purchases),'delivered',(select count(*) from purchases where delivered),
+ 'revenue',(select coalesce(sum(revenue),0) from purchases),
+ 'stores',(select jsonb_agg(stores) from stores),'products',(select jsonb_agg(products) from products),
+ 'errors',(select count(*) from now.mobile_client_error_events where created_at>=t),
+ 'searches',(select count(*) from e where kind='lookup')+(select count(*) from now.analytics_events where created_at>=t and event_name='search_performed'),
+ 'emptySearches',(select count(*) from e where kind='lookup' and insight_value=0)+(select count(*) from now.analytics_events where created_at>=t and event_name='search_zero_results'),
+ 'notifications',(select jsonb_object_agg(event_type,n) from (select event_type,count(*) n from now.customer_notification_events where occurred_at>=t and campaign_id is not null group by event_type) x)
+ ) into result from people;
+ return result;
+end $function$
+;
