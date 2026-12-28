@@ -53,9 +53,10 @@ export function measure(kind:EventKind, store?:string, product?:string, amount?:
     } else if (kind !== 'feedback' && kind !== 'page') detail = undefined;
     const id = randomUUID();
     if (kind === 'open' && guest) guestOpen = id;
+    const snapshot=kind==='basket' || kind==='checkout' || kind==='cart';
     queue.push({ id, sid:session, kind, screen, platform:Platform.OS,
-      store_id:uuid(store), product_id:uuid(product), amount,
-      store_totals:kind==='basket' || kind==='checkout' || kind==='cart' ? storeTotals() : undefined, detail, startup_ms:kind==="open"?startupMs:undefined });
+      store_id:uuid(store), product_id:snapshot ? cartProduct() : uuid(product), amount,
+      store_totals:snapshot ? storeTotals() : undefined, detail, startup_ms:kind==="open"?startupMs:undefined });
     if (queue.length > 96) queue.shift();
     schedule(800);
   } catch { /* Metrics must never interrupt shopping. */ }
@@ -169,6 +170,14 @@ export const tapCaptureProps={
   onTouchCancelCapture:cancelTouch,
 };
 
+// Use a current item, never an earlier add that may have been removed.
+function cartProduct() {
+  for(const group of Object.values(useCartStore.getState().carts)){
+    const item=group.items.find(i=>i.quantity>0 && uuid(i.id));
+    if(item) return uuid(item.id);
+  }
+  return null;
+}
 function storeTotals() {
   const totals:Record<string,number>={};
   for(const cart of Object.values(useCartStore.getState().carts)) {
@@ -245,6 +254,10 @@ export async function setMeasurement(on:boolean) {
   queue = [];
   session = '';
   if (on) start();
+  else if(visitor && !guest){
+    // Invalidate pending snapshots without opting a disabled customer back in.
+    try { await supabase.rpc('invalidate_my_cart_snapshot'); } catch { /* local opt-out still applies offline */ }
+  }
 }
 
 export default function JourneyBridge({startedAt}:{startedAt:number}) {

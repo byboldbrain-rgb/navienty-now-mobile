@@ -144,7 +144,7 @@ test('capture works across nested targets and skips swipes, quantity changes and
 test('cart snapshots split products by store without keeping names or stale amounts',async()=>{
   const js=ts.transpile(readFileSync('src/services/journey.ts','utf8'),{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022});
   const a='11111111-1111-4111-8111-111111111111',b='22222222-2222-4222-8222-222222222222';
-  const carts={a:{storeId:a,items:[{price:50.25,quantity:2}]},b:{storeId:b,items:[{price:99,quantity:1}]}};
+  const carts={a:{storeId:a,items:[{id:a,price:50.25,quantity:2}]},b:{storeId:b,items:[{id:b,price:99,quantity:1}]}};
   const api={},modules={__esModule:true,randomUUID:()=>String(Math.random()),default:{setItem:async()=>{}},Platform:{OS:'ios'},useCartStore:{getState:()=>({carts})}};
   const h=Function('exports','require',js+"\nvisitor='guest';return {enter,events:()=>queue};")(api,()=>modules);
   await api.setMeasurement(true);
@@ -154,6 +154,7 @@ test('cart snapshots split products by store without keeping names or stale amou
     h.enter('/checkout');
     delete carts.b;
     h.enter('/cart-details');
+    assert.deepEqual(h.events().filter(e=>['cart','checkout'].includes(e.kind)).map(e=>e.product_id),[a,b,null]);
     assert.deepEqual(h.events().filter(e=>['cart','checkout'].includes(e.kind)).map(e=>e.store_totals),[{[a]:100.5,[b]:99},{[b]:99},undefined]);
   } finally {await api.setMeasurement(false);}
 });

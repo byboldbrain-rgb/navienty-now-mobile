@@ -20,6 +20,7 @@ type Report = Record<'visitors'|'live'|'sessions'|'returning'|'guests'|'cart'|'a
   spending:{segment:string;customers:number;orders:number;per_customer:number;per_order:number}[]|null;
   priceChanges:number;
   comparisons:{id:number;name:string;changed_at:string;days:number;old_price:number;new_price:number;before_qty:number;after_qty:number;before_sales:number;after_sales:number}[]|null;
+  cartRecovery?:{stage:string;sent:number;opened:number;orders:number;revenue:number}[]|null;
   campaigns:{name:string;opened:number;orders:number;revenue:number}[]|null;
   gaps:{name:string;price:number|null;views:number;buyers:number}[]|null;
   keywords:{word:string;n:number;misses:number}[]|null;
@@ -546,6 +547,18 @@ export default function JourneyDashboard() {
       </View>}
       <Behavior d={d}/>
       <Pricing d={d}/>
+      <View style={s.panel}>
+        <Text style={s.title}>استرجاع السلات</Text>
+        <Text style={s.hint}>للتذكيرات اللي اتبعتت في الفترة دي. بننسب الطلب لآخر إشعار تسويقي اتفتح قبله خلال ٢٤ ساعة. المبيعات للطلبات المسلّمة بالكامل، ومش دليل إن الإشعار لوحده سبّب الشراء.</Text>
+        {([['first','تذكير نص ساعة'],['product','تذكير بالمنتج · ٣ ساعات أو أكتر'],['offer','عرض التوصيل · بعد يوم']] as const).map(([stage,title])=>{
+          const row=d.cartRecovery?.find(r=>r.stage===stage);
+          return <View key={stage} style={{borderTopWidth:1,borderColor:'#E7EEE9',paddingTop:8}}>
+            <Text style={s.value}>{title}</Text>
+            {row?<><Metric label="اتفتحت من المرسل" value={row.opened+' / '+row.sent}/>
+              <Metric label={'طلبات مرتبطة · '+row.orders} value={money(row.revenue)}/></>:<Text style={s.hint}>مفيش إرسال مسجّل</Text>}
+          </View>;
+        })}
+      </View>
       <View style={s.panel}>
         <Text style={s.title}>المبيعات حسب الحملة</Text>
         <Text style={s.hint}>الحملات اللي اتفتحت في الفترة. كل طلب غير ملغي بيتنسب لآخر إشعار اتفتح قبله خلال ٢٤ ساعة. المبيعات للمسلّم بالكامل فقط.</Text>
