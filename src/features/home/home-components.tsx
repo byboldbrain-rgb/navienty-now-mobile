@@ -137,6 +137,7 @@ function CategoryArtwork({
           }
           cachePolicy="memory-disk"
           contentFit="contain"
+          placeholderContentFit="contain"
           source={cover ?? { uri: remoteImageUrl }}
           style={[
             styles.categoryImage,

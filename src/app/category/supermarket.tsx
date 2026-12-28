@@ -1938,7 +1938,11 @@ function CategoryVisual({
     <View style={styles.categoryImageBox}>
       {cover != null || (item.imageUrl && failedUrl !== item.imageUrl) ? (
         <Image
-          defaultSource={cover ?? item.imageSource ?? undefined}
+          defaultSource={cover == null ? item.imageSource ?? undefined : undefined}
+          placeholderContentFit="cover"
+          cachePolicy="memory-disk"
+          transition={0}
+          recyclingKey={`mart-category-${item.key}`}
           onError={() => setFailedUrl(item.imageUrl)}
           source={cover ?? { uri: item.imageUrl ?? undefined }}
           style={styles.categoryImage}

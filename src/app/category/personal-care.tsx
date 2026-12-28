@@ -1239,16 +1239,18 @@ function CategoryVisual({
           source={cover ?? { uri: item.imageUrl ?? undefined }}
           style={styles.categoryImage}
           contentFit="cover"
+          placeholderContentFit="cover"
           cachePolicy="memory-disk"
           priority="high"
           recyclingKey={`personal-care-category-${item.categoryKey}`}
-          transition={cover != null ? 0 : 100}
+          transition={0}
         />
       ) : item.imageSource ? (
         <ExpoImage
           source={item.imageSource}
           style={styles.categoryImage}
           contentFit="cover"
+          placeholderContentFit="cover"
           cachePolicy="memory"
           priority="high"
           recyclingKey={`personal-care-category-${item.categoryKey}`}

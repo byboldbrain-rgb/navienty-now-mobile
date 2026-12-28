@@ -1539,16 +1539,18 @@ function CategoryVisual({
           source={cover ?? { uri: item.imageUrl ?? undefined }}
           style={styles.categoryImage}
           contentFit="cover"
+          placeholderContentFit="cover"
           cachePolicy="memory-disk"
           priority="high"
           recyclingKey={`bookstore-category-${item.key}`}
-          transition={cover != null ? 0 : 100}
+          transition={0}
         />
       ) : item.imageSource ? (
         <ExpoImage
           source={item.imageSource}
           style={styles.categoryImage}
           contentFit="cover"
+          placeholderContentFit="cover"
           priority="high"
           recyclingKey={`bookstore-category-${item.key}`}
         />
