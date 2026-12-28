@@ -285,7 +285,16 @@ export type CatalogSection = {
  * ============================================================
  */
 
+type RestaurantHeaderData = {
+  minimum: number;
+  minimumLabel: string | null;
+  distanceKm: number | null;
+  discountLabel: string | null;
+  exclusiveLabel: string | null;
+};
+
 export type StoreDetails = {
+  restaurantHeader?: RestaurantHeaderData | null;
   id: string;
   slug: string;
 
@@ -663,6 +672,7 @@ type RawCatalogCategoryMeta = {
 
 type RawStoreCatalog = {
   store: {
+    restaurant_header?: RestaurantHeaderData | null;
     id: string;
     slug: string;
 
@@ -1354,6 +1364,7 @@ function mapStoreCatalog(
 
   return {
     store: {
+      restaurantHeader: catalog.store.restaurant_header,
       id:
         catalog.store.id,
 

@@ -1,3 +1,4 @@
+import { RestaurantIdentity } from '../../components/restaurant-identity';
 import { measure, usePageReady } from '../../services/journey';
 import { ProductOptionGroups } from '../../components/product-option-groups';
 import { optionSlug, toggleOption } from '../../domain/product-options';
@@ -1819,7 +1820,7 @@ export default function StoreScreen({
             </View>
           )}
 
-          {storeRating !== null && (
+          {currentStore.categorySlug !== 'restaurants' && storeRating !== null && (
             <View style={styles.ratingBadge}>
               <Ionicons
                 name="star"
@@ -1840,6 +1841,9 @@ export default function StoreScreen({
 
         {/* STORE IDENTITY */}
 
+        {currentStore.categorySlug === 'restaurants' ? (
+          <RestaurantIdentity catalog={catalog} logo={storeLogoImage} currency={currencySymbol} />
+        ) : (
         <View style={styles.storeInfoSection}>
           <View style={styles.storeMainRow}>
             <View
@@ -1889,6 +1893,8 @@ export default function StoreScreen({
             </View>
           </View>
         </View>
+
+        )}
 
         {/* CLOSED NOTICE */}
 
