@@ -1645,6 +1645,9 @@ export default function StoreScreen({
       Platform.OS === 'android' ? 24 : 12,
     ) + 10;
 
+  const isRestaurantMenu = currentStore.categorySlug === 'restaurants';
+  const coverTop = heroActionTop + 40 + 10;
+
   return (
     <View style={styles.screen}>
       {searchOnly && (
@@ -1768,14 +1771,16 @@ export default function StoreScreen({
           !isSearchVisible ? (
             <>
         <View style={styles.container}>
+        {/* Reserve the safe area and both 40-point controls above the cover. */}
+        {isRestaurantMenu && <View style={{ height: coverTop }} />}
         {/* HERO */}
 
-        <View style={[styles.hero, currentStore.categorySlug === 'restaurants' && styles.restaurantHero]}>
+        <View style={[styles.hero, isRestaurantMenu && styles.restaurantHero]}>
           {storeCoverImage ? (
             <>
               <ExpoImage
                 cachePolicy="memory-disk"
-                contentFit="cover"
+                contentFit={isRestaurantMenu ? "contain" : "cover"}
                 priority="high"
                 recyclingKey={`store-cover-${currentStore.id}`}
                 source={{
@@ -1787,9 +1792,7 @@ export default function StoreScreen({
                 transition={120}
               />
 
-              <View
-                style={styles.heroOverlay}
-              />
+              {!isRestaurantMenu && <View style={styles.heroOverlay} />}
             </>
           ) : (
             <View
@@ -2053,6 +2056,9 @@ export default function StoreScreen({
         showsVerticalScrollIndicator={false}
       />
 
+      {isRestaurantMenu && !isSearchVisible && !isScrollHeaderVisible && (
+        <View pointerEvents="none" style={[styles.coverSafeBar, { height: coverTop }]} />
+      )}
       {/* Both hero controls use the same fixed overlay and switch
           together to the sticky header once scrolling passes 170 px. */}
       {!isSearchVisible && !isScrollHeaderVisible && (
@@ -2883,6 +2889,13 @@ const styles = StyleSheet.create({
     minHeight: 210,
     overflow: 'hidden',
     position: 'relative',
+  },
+
+  coverSafeBar: {
+    position: 'absolute',
+    top: 0, left: 0, right: 0,
+    backgroundColor: '#FFFFFF',
+    zIndex: 1,
   },
 
   restaurantHero: {
