@@ -64,8 +64,9 @@ export function measure(kind:EventKind, store?:string, product?:string, amount?:
 let page: {started:number;checkpoint:number;loaded:boolean;late:boolean}|undefined;
 const dataScreens = new Set(['home','restaurants','store','checkout','books','care','mart']);
 let focused: {name:string;ready:boolean}|undefined;
-let touch: {target:unknown;x:number;y:number;time:number}|undefined;
-let taps: {target:unknown;first:number;n:number}|undefined;
+type LocalTap = {x:number;y:number;time:number};
+let touch: LocalTap|undefined;
+let taps: (LocalTap & {n:number})|undefined;
 let mutedUntil=0;
 
 function resetPage() {
@@ -121,28 +122,51 @@ function beginPage(previous?:string){
   });
   markReady();
 }
-export function touchStart({nativeEvent:e}:GestureResponderEvent) {
-  touch=undefined;
-  if (!page || paused || !enabled || ['login','signup','account','journey-dashboard'].includes(screen) || e.touches?.length!==1 || e.target==null) return;
-  touch={target:e.target,x:e.pageX,y:e.pageY,time:Date.now()};
-}
+// Observe taps during capture. Coordinates stay local and expire with the gesture.
+const tapWindowMs=1800;
 export function cancelTouch(){touch=taps=undefined;}
+function point(e:GestureResponderEvent['nativeEvent']) {
+  const p=e.changedTouches?.[0] ?? e;
+  return {x:p.pageX,y:p.pageY};
+}
+function moved(start:LocalTap,p:{x:number;y:number},max:number) {
+  return !(Math.hypot(start.x-p.x,start.y-p.y)<=max);
+}
+export function touchStart({nativeEvent:e}:GestureResponderEvent) {
+  if (!page || paused || !enabled || ['login','signup','account','journey-dashboard'].includes(screen)
+      || (e.touches?.length??1)>1 || Date.now()<mutedUntil) return cancelTouch();
+  const p=point(e);
+  if (!Number.isFinite(p.x)||!Number.isFinite(p.y)) return cancelTouch();
+  touch={...p,time:Date.now()};
+}
+export function touchMove({nativeEvent:e}:GestureResponderEvent) {
+  if (touch && (moved(touch,point(e),12) || (e.touches?.length??1)>1)) cancelTouch();
+}
 export function touchEnd({nativeEvent:e}:GestureResponderEvent) {
   const start=touch;
   touch=undefined;
   const time=Date.now();
-  if (!page || !enabled || paused || time<mutedUntil || !start || start.target!==e.target ||
-      time-start.time>350 || Math.hypot(start.x-e.pageX,start.y-e.pageY)>12) {
-    taps=undefined;
-    return;
-  }
-  if (!taps || taps.target!==e.target || time-taps.first>1200) taps={target:e.target,first:time,n:0};
+  if (!page || !enabled || paused || time<mutedUntil || !start ||
+      time-start.time>400 || moved(start,point(e),12)) return cancelTouch();
+  if (!taps || moved(taps,start,32) || time-taps.time>tapWindowMs) taps={...start,n:0};
   if (++taps.n===3) {
     measure('repeat_tap');
     mutedUntil=time+2500;
     taps=undefined;
+    clearTimeout(timer);
+    timer=undefined;
+    schedule(100);
   }
 }
+
+// React Native supports capture on iOS and Android even where legacy View typings omit it.
+export const tapCaptureProps={
+  collapsable:false,
+  onTouchStartCapture:touchStart,
+  onTouchMoveCapture:touchMove,
+  onTouchEndCapture:touchEnd,
+  onTouchCancelCapture:cancelTouch,
+};
 
 function basketValue() {
   return Object.values(useCartStore.getState().carts).reduce((sum,c) =>

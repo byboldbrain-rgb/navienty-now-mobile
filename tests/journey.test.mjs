@@ -103,3 +103,40 @@ test('foreground time, slow content, private transitions and repeated taps',asyn
   tap();tap();tap();paint();
   assert.equal(h.events().length,0);
 });
+
+test('capture works across nested targets and skips swipes, quantity changes and multi-touch',async()=>{
+  const js=ts.transpile(readFileSync('src/services/journey.ts','utf8'),{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022});
+  let now=5000,seq=0;
+  const modules={__esModule:true,randomUUID:()=>String(++seq),default:{setItem:async()=>{}},Platform:{OS:'ios'}};
+  const api={};
+  const h=Function('exports','require','Date',js+
+    "\nvisitor='demo';return {enter,events:()=>queue};")(api,()=>modules,{now:()=>now});
+  const p=api.tapCaptureProps;
+  await api.setMeasurement(true);
+  h.enter('/store/menu');
+  const attempts=()=>h.events().filter(e=>e.kind==='repeat_tap');
+  function tap(x,delay=200,mode='normal'){
+    now+=delay;
+    const event=(offset)=>({nativeEvent:{touches:mode==='multi'?[{},{}]:[{}],
+      changedTouches:[{pageX:x+offset,pageY:410}],target:++seq}});
+    p.onTouchStartCapture(event(0));
+    if(mode==='swipe')p.onTouchMoveCapture(event(45));
+    if(mode==='cancel')p.onTouchCancelCapture();
+    now+=45;
+    p.onTouchEndCapture(event(1));
+    if(mode==='quantity')api.cancelTouch();
+  }
+  for (const mode of ['swipe','cancel','multi','quantity']) for(let i=0;i<3;i++)tap(110,150,mode);
+  tap(110);tap(180);tap(110);tap(111,2000);tap(109);
+  assert.equal(attempts().length,0);
+  api.cancelTouch();
+  tap(112);tap(126,700);tap(105,700);
+  assert.equal(attempts().length,1);
+  tap(114);tap(115);tap(112);
+  assert.equal(attempts().length,1);
+  assert.doesNotMatch(JSON.stringify(attempts()),/pageX|pageY|target|410/);
+  h.enter('/login');
+  tap(130,3500);tap(130);tap(130);
+  assert.equal(attempts().length,1);
+  await api.setMeasurement(false);
+});
