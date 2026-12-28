@@ -3442,7 +3442,7 @@ function StoreCartScreen() {
           </View>
         </View>
 
-        <CartFeedback fee={quotedDeliveryFee == null ? null : discountedDeliveryFee} />
+        <CartFeedback blocked={!!minimumHint} fee={quotedDeliveryFee == null ? null : discountedDeliveryFee} />
       </ScrollView>
 
       {/* BOTTOM CHECKOUT */}

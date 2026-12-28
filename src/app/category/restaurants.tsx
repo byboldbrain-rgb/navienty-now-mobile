@@ -1040,6 +1040,7 @@ export default function RestaurantsScreen() {
 
   function openRestaurant(store: StoreSummary) {
     if (store.isManuallyClosed) {
+      measure('closed_store',store.id);
       setClosedStoreNotice(store);
       return;
     }

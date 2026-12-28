@@ -5,10 +5,11 @@ import { measure, measurementEnabled } from '../services/journey';
 
 const reasons = [
   ['delivery','التوصيل غالي'], ['total','الإجمالي عالي'], ['time','وقت التوصيل'],
-  ['payment','طريقة الدفع'], ['later','هطلب بعدين'], ['other','سبب تاني'],
+  ['price','سعر المنتج عالي'], ['minimum','الحد الأدنى عالي'], ['closed','المطعم مقفول'],
+  ['missing','ملقتش اللي بدوّر عليه'], ['payment','طريقة الدفع'], ['later','هطلب بعدين'], ['other','سبب تاني'],
 ] as const;
 
-export function CartFeedback({fee}:{fee:number|null}) {
+export function CartFeedback({fee,blocked}:{fee:number|null;blocked?:boolean}) {
   const [visible,show] = useState(false);
   const [expanded,expand] = useState(false);
   const [answer,choose] = useState('');
@@ -22,6 +23,9 @@ export function CartFeedback({fee}:{fee:number|null}) {
     }).catch(()=>{});
     return ()=>{active=false;};
   },[fee]));
+  useFocusEffect(useCallback(()=>{
+    if(visible && blocked!==undefined) measure(blocked?'minimum_blocked':'minimum_clear');
+  },[visible,blocked]));
   if (!visible) return null;
   return <View style={{marginVertical:12,paddingHorizontal:16}}>
     <Pressable accessibilityRole="button" accessibilityState={{expanded}} hitSlop={6} onPress={()=>expand(!expanded)}>

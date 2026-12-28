@@ -9,6 +9,11 @@ type Report = Record<'visitors'|'live'|'sessions'|'returning'|'guests'|'cart'|'a
   pageStats?:{screen:string;views:number;visitors:number;exits:number;seconds:number|null;frame_ms:number|null;ready_ms:number|null;samples:number;slow:number;bursts:number;affected:number}[]|null;
   paths?:{origin:string;destination:string;transitions:number;visitors:number}[]|null;
   segments?:Segments;
+  lossInsights?:{
+    groups:{code:string;visitors:number;carts:number;amount:number;reported:boolean}[]|null;
+    browse:{code:string;visitors:number}[]|null;
+    failedVisitors:number;failedPayments:number;
+  };
   reasons:{code:string;n:number}[]|null;
   basketBands:(CartBand & {band:number})[]|null;
   fees:(CartBand & {band:string;delivery_reason:number})[]|null;
@@ -23,6 +28,9 @@ type Report = Record<'visitors'|'live'|'sessions'|'returning'|'guests'|'cart'|'a
   screens:Record<string,number>|null; notifications:Record<string,number>|null;
 };
 const reasons:Record<string,string> = {
+  price:'سعر المنتج عالي',minimum:'الحد الأدنى عالي',closed:'المطعم مقفول',missing:'ملقتش اللي بدوّر عليه',
+  blocked:'الحد الأدنى لسه مش مكتمل',fee_seen:'اتحسبت رسوم توصيل',closed_tap:'ضغط على مطعم مقفول',
+  empty_lookup:'بحث من غير نتائج',product_exit:'شاف منتج من غير إضافة',
   delivery:'التوصيل غالي',total:'الإجمالي عالي',time:'وقت التوصيل',payment:'طريقة الدفع',
   later:'هطلب بعدين',other:'سبب تاني',failed:'مؤشر · تعثّر إرسال الطلب',checkout:'مؤشر · وصل للدفع',unknown:'بدون إجابة أو مؤشر',
 };
@@ -38,6 +46,44 @@ const pct = (n:number,d:number) => d ? (100*n/d).toFixed(1)+'%' : '—';
 const money = (n:number) => n.toFixed(2)+' ج';
 function Metric({label,value}:{label:string;value:number|string}) {
   return <View style={s.row}><Text style={s.label}>{label}</Text><Text style={s.value}>{value}</Text></View>;
+}
+function ExitInsights({d}:{d:Report}){
+  const data=d.lossInsights;
+  if(!data) return null;
+  const groups=data.groups??[];
+  return <View style={s.panel}>
+    <Text style={s.title}>فين الطلب وقف؟</Text>
+    <View style={{backgroundColor:'#E9F8F1',padding:14,borderRadius:16}}>
+      <Metric label={'سلات متروكة · '+d.abandoned} value={money(d.lost)}/>
+      <Text style={s.hint}>قيمة المنتجات بعد ٣٠ دقيقة من غير نشاط، مش مبيعات مضمونة</Text>
+    </View>
+    {[true,false].map(reported=>{
+      const rows=groups.filter(g=>g.reported===reported && g.code!=='unknown');
+      return <View key={String(reported)} style={{gap:6}}>
+        <Text style={s.value}>{reported?'أسباب قالها العملاء':'مؤشرات من غير إجابة'}</Text>
+        <Text style={s.hint}>{reported?'آخر إجابة اختيارية لكل سلة':'بنحسب مؤشر واحد لكل سلة بالأولوية لفشل الإرسال، ثم الحد الأدنى، ثم الوصول للدفع، ثم حساب التوصيل. المؤشر مش دليل على السبب.'}</Text>
+        {rows.length===0&&<Text style={s.hint}>{reported?'مفيش إجابات في الفترة دي':'مفيش مؤشرات كفاية'}</Text>}
+        {rows.map(g=><View key={g.code} style={{paddingVertical:6,borderBottomWidth:1,borderColor:'#EEF2F0'}}>
+          <Metric label={reasons[g.code]??g.code} value={money(g.amount)}/>
+          <Text style={s.hint}>{g.visitors} زائر · {g.carts} سلة</Text>
+          <View style={{height:4,borderRadius:3,backgroundColor:'#EDF1EF',alignItems:'flex-end'}}>
+            <View style={{height:4,borderRadius:3,backgroundColor:reported?'#008653':'#BD7417',width:`${100*g.amount/Math.max(d.lost,g.amount,0.01)}%`}}/>
+          </View>
+        </View>)}
+      </View>;
+    })}
+    {groups.filter(g=>g.code==='unknown').map(g=><View key={g.code}>
+      <Metric label="السبب غير معروف" value={money(g.amount)}/>
+      <Text style={s.hint}>{g.visitors} زائر · {g.carts} سلة</Text>
+    </View>)}
+    <Text style={s.value}>قبل السلة</Text>
+    <Text style={s.hint}>آخر مؤشر تصفّح لزوار من غير سلة في الفترة بعد ٣٠ دقيقة خمول. المشاهدة لوحدها ما تثبتش إن السعر هو السبب.</Text>
+    {data.browse?.map(b=><Metric key={b.code} label={reasons[b.code]} value={b.visitors+' زائر'}/>)??<Text style={s.hint}>مفيش مؤشرات مسجّلة</Text>}
+    <Text style={s.value}>مشاكل الإرسال والدفع</Text>
+    <Metric label="زوار واجهوا فشل إرسال" value={data.failedVisitors}/>
+    <Metric label="طلبات دفع فاشلة حسب آخر تحديث" value={data.failedPayments}/>
+    <Text style={s.hint}>الأرقام دي مستقلة عن السلات المتروكة وممكن تتداخل معاها. رصد الحد الأدنى والمطعم المقفول متاح من النسخة المحدّثة.</Text>
+  </View>;
 }
 function RankingList({title,rows}:{title:string;rows:Ranking[]|null}) {
   return <View style={s.panel}><Text style={s.title}>{title}</Text>
@@ -493,11 +539,11 @@ export default function JourneyDashboard() {
         <Metric label="فتح إشعارات الحملات" value={d.notifications?.opened??0}/>
         <Metric label="تحويلات الحملات المسجّلة" value={d.notifications?.conversion??0}/>
       </View>
-      <View style={s.panel}>
+      {d.lossInsights?<ExitInsights d={d}/>:<View style={s.panel}>
         <Text style={s.title}>ليه السلة اتسابِت؟</Text>
         <Text style={s.hint}>آخر إجابة اختيارية لكل سلة متروكة. المؤشرات بتوصف اللي حصل لو مفيش إجابة.</Text>
         {d.reasons?.map(r=><Metric key={r.code} label={reasons[r.code]} value={r.n}/>) ?? <Text style={s.hint}>مفيش سلات متروكة</Text>}
-      </View>
+      </View>}
       <Behavior d={d}/>
       <Pricing d={d}/>
       <View style={s.panel}>

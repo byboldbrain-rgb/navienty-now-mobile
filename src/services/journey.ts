@@ -17,7 +17,7 @@ let screen = 'other';
 let paused = 0;
 let sending = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
-type EventKind = 'open'|'screen'|'pulse'|'away'|'store'|'product'|'add'|'basket'|'cart'|'checkout'|'attempt'|'failure'|'sent'|'feedback'|'quote'|'lookup'|'page'|'frame'|'ready'|'slow'|'repeat_tap'|'dwell';
+type EventKind = 'closed_store'|'minimum_blocked'|'minimum_clear'|'open'|'screen'|'pulse'|'away'|'store'|'product'|'add'|'basket'|'cart'|'checkout'|'attempt'|'failure'|'sent'|'feedback'|'quote'|'lookup'|'page'|'frame'|'ready'|'slow'|'repeat_tap'|'dwell';
 type Event = { id:string; sid:string; kind:EventKind; screen:string; platform:string;
   store_id:string|null; product_id:string|null; amount?:number; store_totals?:Record<string,number>; detail?:string; guest_open?:string; guest_sid?:string; startup_ms?:number };
 let queue: Event[] = [];
