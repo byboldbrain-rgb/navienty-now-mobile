@@ -113,3 +113,27 @@ test('duplicate legacy IDs that now refer to one real line are merged', () => {
   assert.equal(result.items.length, 1);
   assert.equal(result.items[0].quantity, 4);
 });
+
+test('legacy base line for one available variant adopts its exact ID and price', () => {
+  const one = { id: variantId, name: 'عادي', price: 35 };
+  const result = reconcileCartLines([item()], [product({ variants: [one] })]);
+  assert.equal(result.unavailable.length, 0);
+  assert.equal(result.items[0].variantId, variantId);
+  assert.equal(result.items[0].variantName, 'عادي');
+  assert.equal(result.items[0].lineId, 'catalog:' + productId + ':' + variantId);
+  assert.equal(result.items[0].price, 35);
+  assert.equal(result.items[0].quantity, 2);
+  assert.equal(result.changed, true);
+  assert.deepEqual(result.priceChanges, [{ name: 'عصير برتقال', before: 25, after: 35 }]);
+});
+
+test('a legacy base line and an existing sole-variant line merge without losing units', () => {
+  const one = { id: variantId, name: 'عادي', price: 25 };
+  const result = reconcileCartLines([
+    item(),
+    item({ lineId: 'catalog:' + productId + ':' + variantId, variantId, variantName: 'عادي', quantity: 3 }),
+  ], [product({ variants: [one] })]);
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].quantity, 5);
+  assert.equal(result.items[0].variantId, variantId);
+});

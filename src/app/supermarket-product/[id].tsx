@@ -1,6 +1,7 @@
 import { ProductQuantity, useProductQuantity } from '../../components/product-quantity';
 import { ProductSheet, useProductPhotoHeight } from '../../components/product-sheet';
 import { PRODUCT_HERO } from '../../config/product-hero';
+import { getQuickAddSelection, hasProductChoices } from '../../domain/product-choice';
 import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -145,7 +146,7 @@ function RecommendationCard({
   const { price, compareAt, discount } = priceInfoFor(product);
   // A product with multiple variants or restrictions must open its details
   // instead of changing the quantity of an unselected cart line.
-  const canQuickAdjust = product.variants.length <= 1 &&
+  const canQuickAdjust = !hasProductChoices(product) &&
     !product.isAgeRestricted;
 
   return (
@@ -329,7 +330,7 @@ export default function ProductDetailScreen() {
   const [catalog, setCatalog] = useState<StoreCatalog | null>(null);
   const [productBrand, setProductBrand] = useState<SupermarketProductBrand | null>(null);
   const [product, setProduct] = useState<CatalogProduct | null>(null);
-  const hasChoices = (product?.variants.length ?? 0) > 1;
+  const hasChoices = product ? hasProductChoices(product) : false;
   const heroHeight = hasChoices ? PRODUCT_HERO.height : sheetPhotoHeight;
   const [currency, setCurrency] = useState('EGP');
   const [loading, setLoading] = useState(true);
@@ -362,7 +363,7 @@ export default function ProductDetailScreen() {
           .find(item => item.id === productId);
         if (!selected) throw new Error('Product not found in current catalog');
         if (!active) return;
-        if (selected.optionGroups?.length || (selected.variants.length && isRestaurantCartCategory(loadedCatalog.store.categorySlug))) {
+        if (hasProductChoices(selected) && (selected.optionGroups?.length || isRestaurantCartCategory(loadedCatalog.store.categorySlug))) {
           router.replace({
             pathname: '/store/[id]',
             params: {
@@ -404,7 +405,7 @@ export default function ProductDetailScreen() {
   // accepted orders; it never returns customer or order information.
   // Failure must not block product details or checkout.
   useEffect(() => {
-    if (!product || product.variants.length <= 1 || !catalog || !storeId) return;
+    if (!product || !hasProductChoices(product) || !catalog || !storeId) return;
     let active = true;
     setBoughtTogetherIds([]);
     void supabase.rpc('get_supermarket_bought_together', {
@@ -578,7 +579,8 @@ export default function ProductDetailScreen() {
     if (disabled) return;
     // Multiple sizes need explicit customer choice. Never silently add the
     // default/first variant when the product has multiple variants.
-    if (item.variants.length > 1 || item.isAgeRestricted) {
+    const selection = getQuickAddSelection(item);
+    if (!selection || item.isAgeRestricted) {
       openRecommendedProduct(item);
       return;
     }
@@ -594,7 +596,7 @@ export default function ProductDetailScreen() {
 
   const increaseRecommended = (item: CatalogProduct) => {
     if (disabled) return;
-    if (item.variants.length > 1 || item.isAgeRestricted) {
+    if (hasProductChoices(item) || item.isAgeRestricted) {
       openRecommendedProduct(item);
       return;
     }
@@ -604,7 +606,7 @@ export default function ProductDetailScreen() {
 
   const decreaseRecommended = (item: CatalogProduct) => {
     if (quantityForRecommendation(item) <= 0) return;
-    if (item.variants.length > 1 || item.isAgeRestricted) return;
+    if (hasProductChoices(item) || item.isAgeRestricted) return;
     decreaseStoreItem(storeId, item.id, priceInfoFor(item).variant?.id ?? null);
   };
 
@@ -735,9 +737,9 @@ export default function ProductDetailScreen() {
                   </View>
                 ) : null}
 
-                {product.variants.length > 1 ? (
+                {hasChoices ? (
                   <View style={styles.variantSection}>
-                    <Text style={[styles.sectionTitle, productText.sectionTitle]}>اختار الحجم أو النوع</Text>
+                    <Text style={[styles.sectionTitle, productText.sectionTitle]}>{product.variantTitleAr || 'اختر الحجم أو النوع'}</Text>
                     <View style={styles.variants}>
                       {product.variants.map(variant => {
                         const selected = variant.id === selectedVariantId;

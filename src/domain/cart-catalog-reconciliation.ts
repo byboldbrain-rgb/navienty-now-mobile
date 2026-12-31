@@ -94,6 +94,13 @@ export function reconcileCartLines(
       variantId = matches[0].id;
       variantName = matches[0].name;
       currentPrice = matches[0].price;
+    } else if (!variantName && product.variants.length === 1) {
+      // A legacy base line for a fixed one-variant product must retain the
+      // authoritative variant identity and price at checkout.
+      const soleVariant = product.variants[0];
+      variantId = soleVariant.id;
+      variantName = soleVariant.name;
+      currentPrice = soleVariant.price;
     }
 
     const lineId = 'catalog:' + product.id + ':' + (variantId ?? 'base');
