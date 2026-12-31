@@ -1,6 +1,5 @@
 import { CartFeedback } from '../components/cart-feedback';
 import { ProductQuantity } from '../components/product-quantity';
-import { getQuickAddSelection, hasProductChoices } from '../domain/product-choice';
 import { fetchPoints, usePurchasePoints } from '../hooks/use-purchase-points';
 import { useCartMinimumHint } from '../hooks/use-cart-minimum-hint';
 import { Ionicons } from '@expo/vector-icons';
@@ -2118,8 +2117,10 @@ function StoreCartScreen() {
       return;
     }
 
-    const selection = getQuickAddSelection(product);
-    if (!selection) {
+    if (
+      product.variants &&
+      product.variants.length > 0
+    ) {
       router.push({
         pathname: '/supermarket-product/[id]',
         params: { id: product.id, storeId },
@@ -2145,11 +2146,11 @@ function StoreCartScreen() {
         name: product.name,
         description:
           product.description,
-        price: selection.price,
+        price:
+          Number(product.price ?? 0),
         icon: product.icon,
-        variantId: selection.variantId,
-        variantName: selection.variantName,
-        isAgeRestricted: product.isAgeRestricted,
+        variantId: null,
+        variantName: null,
       },
     );
   }
@@ -2774,7 +2775,8 @@ function StoreCartScreen() {
                       product,
                     );
 
-                  const hasVariants = hasProductChoices(product);
+                  const hasVariants =
+                    product.variants.length > 0;
 
                   return (
                     <Pressable

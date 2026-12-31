@@ -2,7 +2,6 @@ import { RestaurantIdentity } from '../../components/restaurant-identity';
 import { measure, usePageReady } from '../../services/journey';
 import { ProductOptionGroups } from '../../components/product-option-groups';
 import { optionSlug, toggleOption } from '../../domain/product-options';
-import { catalogProductLineKey, getQuickAddSelection, getSoleProductVariant, hasProductChoices } from '../../domain/product-choice';
 import { ProductQuantity } from '../../components/product-quantity';
 import { PRODUCT_HERO } from '../../config/product-hero';
 import { Ionicons } from '@expo/vector-icons';
@@ -364,8 +363,12 @@ type ProductRowProps = {
   onAddProduct: (
     product: CatalogProduct,
   ) => void;
-  onIncreaseExistingProduct: (product: CatalogProduct) => void;
-  onDecreaseProduct: (product: CatalogProduct) => void;
+  onIncreaseExistingProduct: (
+    productId: string,
+  ) => void;
+  onDecreaseProduct: (
+    productId: string,
+  ) => void;
 };
 
 const ProductRow = memo(
@@ -393,11 +396,16 @@ const ProductRow = memo(
       setImageFailed(false);
     }, [productImage]);
 
-    const hasVariants = hasProductChoices(product);
-    const fixedSelection = getQuickAddSelection(product);
-    const displayPrice = fixedSelection?.price ?? getProductDisplayPrice(product);
-    const compareAtPrice = fixedSelection ? fixedSelection.compareAtPrice : product.compareAtPrice;
-    const hasOldPrice = compareAtPrice !== null && compareAtPrice > displayPrice;
+    const hasVariants =
+      product.variants.length > 0;
+
+    const displayPrice =
+      getProductDisplayPrice(product);
+
+    const hasOldPrice =
+      product.compareAtPrice !== null &&
+      product.compareAtPrice >
+        displayPrice;
 
     const canDisplayImage =
       !!productImage && !imageFailed;
@@ -529,7 +537,9 @@ const ProductRow = memo(
                   disabled={storeIsClosed}
                   onPress={(event) => {
                     event.stopPropagation();
-                    onIncreaseExistingProduct(product);
+                    onIncreaseExistingProduct(
+                      product.id,
+                    );
                   }}
                   style={({ pressed }) => [
                     styles.productQuantityButton,
@@ -550,7 +560,9 @@ const ProductRow = memo(
                 <Pressable
                   onPress={(event) => {
                     event.stopPropagation();
-                    onDecreaseProduct(product);
+                    onDecreaseProduct(
+                      product.id,
+                    );
                   }}
                   style={({ pressed }) => [
                     styles.productQuantityButton,
@@ -630,7 +642,7 @@ const ProductRow = memo(
                 >
                   {formatPriceValue(
                     currencySymbol,
-                    compareAtPrice,
+                    product.compareAtPrice!,
                   )}
                 </Text>
               )}
@@ -948,7 +960,7 @@ export default function StoreScreen({
     itemVisiblePercentThreshold: 35,
   }).current;
 
-  const cartQuantityByLineKey =
+  const cartQuantityByProductId =
     useMemo(() => {
       const quantityMap =
         new Map<string, number>();
@@ -961,9 +973,12 @@ export default function StoreScreen({
         carts[currentStoreId]?.items ?? [];
 
       for (const item of currentItems) {
-        if (item.itemKind === 'print_job') continue;
-        const key = catalogProductLineKey(item.id, item.variantId);
-        quantityMap.set(key, (quantityMap.get(key) ?? 0) + item.quantity);
+        if (item.variantId === null) {
+          quantityMap.set(
+            item.id,
+            item.quantity,
+          );
+        }
       }
 
       return quantityMap;
@@ -974,7 +989,7 @@ export default function StoreScreen({
       if (
         !currentStoreForActions ||
         currentStoreForActions.isManuallyClosed ||
-        !hasProductChoices(product)
+        product.variants.length === 0
       ) {
         return;
       }
@@ -984,7 +999,13 @@ export default function StoreScreen({
       setSelectedProduct(product);
       setSelectedProductQuantity(1);
 
-      setSelectedVariantId(null);
+      if (product.variants.length === 1) {
+        setSelectedVariantId(
+          product.variants[0].id,
+        );
+      } else {
+        setSelectedVariantId(null);
+      }
     },
     [currentStoreForActions,menuArea],
   );
@@ -998,15 +1019,8 @@ export default function StoreScreen({
     if (openedOptions.current === key) return;
     const item = catalog.sections.flatMap(section => section.products)
       .find(product => product.id === params.mealId);
-    if (!item || catalog.store.isManuallyClosed) return;
+    if (!item?.variants.length || catalog.store.isManuallyClosed) return;
     openedOptions.current = key;
-    if (!hasProductChoices(item)) {
-      router.push({ pathname: '/supermarket-product/[id]', params: {
-        id: item.id, storeId: catalog.store.id,
-        variantId: getSoleProductVariant(item)?.id ?? undefined,
-      } });
-      return;
-    }
     openProductDetails(item);
     if (params.variantId && item.variants.some(v => v.id === params.variantId)) {
       setSelectedVariantId(params.variantId);
@@ -1016,7 +1030,7 @@ export default function StoreScreen({
       }
     }
   }, [catalog, rawId, isLoading, params.openOptions, params.mealId,
-    params.variantId, searchOnly, openProductDetails, router]);
+    params.variantId, searchOnly, openProductDetails]);
 
   const addProductToCart = useCallback(
     (product: CatalogProduct) => {
@@ -1028,11 +1042,6 @@ export default function StoreScreen({
         return;
       }
 
-      const selection = getQuickAddSelection(product);
-      if (!selection) {
-        openProductDetails(product);
-        return;
-      }
       const result = addItem(
         {
           id: currentStoreForActions.id,
@@ -1049,11 +1058,10 @@ export default function StoreScreen({
           id: product.id,
           name: product.name,
           description: product.description,
-          price: selection.price,
+          price: product.price,
           icon: product.icon,
-          variantId: selection.variantId,
-          variantName: selection.variantName,
-          isAgeRestricted: product.isAgeRestricted,
+          variantId: null,
+          variantName: null,
         },
       );
 
@@ -1061,7 +1069,7 @@ export default function StoreScreen({
         result === 'different-restaurant'
       ) {
         setPendingProduct(product);
-        setPendingVariantId(selection.variantId);
+        setPendingVariantId(null);
         setPendingQuantity(1);
       }
     },
@@ -1069,17 +1077,24 @@ export default function StoreScreen({
       addItem,
       currentStoreForActions,
       deliveryForActions,
-      openProductDetails,
     ],
   );
 
   const increaseExistingProduct =
     useCallback(
-      (product: CatalogProduct) => {
-        if (!currentStoreForActions || currentStoreForActions.isManuallyClosed) return;
-        const selection = getQuickAddSelection(product);
-        if (!selection) return;
-        increaseStoreItem(currentStoreForActions.id, product.id, selection.variantId);
+      (productId: string) => {
+        if (
+          !currentStoreForActions ||
+          currentStoreForActions.isManuallyClosed
+        ) {
+          return;
+        }
+
+        increaseStoreItem(
+          currentStoreForActions.id,
+          productId,
+          null,
+        );
       },
       [
         currentStoreForActions,
@@ -1089,11 +1104,16 @@ export default function StoreScreen({
 
   const decreaseProductQuantity =
     useCallback(
-      (product: CatalogProduct) => {
-        if (!currentStoreForActions) return;
-        const selection = getQuickAddSelection(product);
-        if (!selection) return;
-        decreaseStoreItem(currentStoreForActions.id, product.id, selection.variantId);
+      (productId: string) => {
+        if (!currentStoreForActions) {
+          return;
+        }
+
+        decreaseStoreItem(
+          currentStoreForActions.id,
+          productId,
+          null,
+        );
       },
       [
         currentStoreForActions,
@@ -1390,7 +1410,6 @@ export default function StoreScreen({
         variant?.price ??
         product.price,
       icon: product.icon,
-      isAgeRestricted: product.isAgeRestricted,
 
       variantId:
         variant?.id ?? null,
@@ -2013,7 +2032,9 @@ export default function StoreScreen({
                 section.data.length
               }
               quantity={
-                cartQuantityByLineKey.get(catalogProductLineKey(product.id, getSoleProductVariant(product)?.id)) ?? 0
+                cartQuantityByProductId.get(
+                  product.id,
+                ) ?? 0
               }
               storeIsClosed={storeIsClosed}
               currencySymbol={currencySymbol}
@@ -2286,7 +2307,7 @@ export default function StoreScreen({
                     <ProductOptionGroups groups={groups} ids={picks}
                       currency={currencySymbol === 'EGP' ? 'ج.م' : currencySymbol}
                       onToggle={(group, id) => setPicks(current => toggleOption(group, current, id))} />
-                  ) : hasProductChoices(selectedProduct) && (
+                  ) : selectedProduct.variants.length > 0 && (
                     <View
                       style={
                         styles.variantSection
